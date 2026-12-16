@@ -1,0 +1,8 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-streak-3f2772fc-2e01-4e9a-bb6c-f835e0775244",
+      "rules": "firestore.rules"
+    }
+  ]
+}

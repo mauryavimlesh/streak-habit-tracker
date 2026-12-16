@@ -10,8 +10,8 @@
  * - Stored as lifetime XP with idempotent event tracking to prevent XP farming.
  */
 
-import { doc, getDoc, setDoc, serverTimestamp, collection, addDoc } from 'firebase/firestore';
-import { db } from './firebase';
+import { doc, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from './firebase';
 import { isCloudSyncableUser } from './authUtils';
 import { getTodayDateKey } from './dateUtils';
 import { logFirestoreRead, logFirestoreWrite } from './firestoreLogger';
@@ -139,10 +139,15 @@ export function calculateLevel(lifetimeXP: number): LevelInfo {
   };
 }
 
-// Local Storage helpers
+// XP data must not follow a different signed-in user on a shared phone.
+function storageKey(key: string) {
+  const user = auth?.currentUser;
+  return user && !user.isAnonymous ? key + ':' + user.uid : key;
+}
+
 export function getStoredLifetimeXP(): number {
   try {
-    const raw = localStorage.getItem(LOCAL_XP_KEY);
+    const raw = localStorage.getItem(storageKey(LOCAL_XP_KEY));
     if (raw) return parseInt(raw, 10) || 0;
   } catch {}
   return 0;
@@ -150,7 +155,7 @@ export function getStoredLifetimeXP(): number {
 
 export function saveStoredLifetimeXP(xp: number): void {
   try {
-    localStorage.setItem(LOCAL_XP_KEY, Math.max(0, xp).toString());
+    localStorage.setItem(storageKey(LOCAL_XP_KEY), Math.max(0, xp).toString());
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('streak_xp_updated', { detail: { lifetimeXP: xp } }));
     }
@@ -159,7 +164,7 @@ export function saveStoredLifetimeXP(xp: number): void {
 
 export function getStoredXPEvents(): XPEvent[] {
   try {
-    const raw = localStorage.getItem(LOCAL_XP_EVENTS_KEY);
+    const raw = localStorage.getItem(storageKey(LOCAL_XP_EVENTS_KEY));
     if (raw) return JSON.parse(raw);
   } catch {}
   return [];
@@ -169,7 +174,7 @@ export function saveStoredXPEvents(events: XPEvent[]): void {
   try {
     // Retain recent 500 events locally for auditability
     const trimmed = events.slice(0, 500);
-    localStorage.setItem(LOCAL_XP_EVENTS_KEY, JSON.stringify(trimmed));
+    localStorage.setItem(storageKey(LOCAL_XP_EVENTS_KEY), JSON.stringify(trimmed));
   } catch {}
 }
 
@@ -287,26 +292,30 @@ export async function awardXP(params: AwardXPParams): Promise<AwardXPResult> {
   // 5. Cloud Sync if authenticated
   if (isCloudSyncableUser(params.userId)) {
     try {
-      // Save event
-      const eventRef = doc(db, 'xp_events', eventId);
-      logFirestoreWrite('xpService:awardXP:event', `xp_events/${eventId}`, 'set');
-      await setDoc(eventRef, {
-        ...newEvent,
-        createdAt: serverTimestamp(),
+      // Keep events private and deduplicate across devices. Update the profile
+      // in the same transaction so a stale client cannot lose awards.
+      const uid = params.userId;
+      const eventRef = doc(db, 'users', uid, 'xpEvents', encodeURIComponent(eventId));
+      const userRef = doc(db, 'users', uid);
+      const saveAward = (includeScore: boolean) => runTransaction(db, async tx => {
+        const event = await tx.get(eventRef);
+        if (event.exists()) return;
+        const profile = (await tx.get(userRef)).data();
+        const score = doc(db,'focusScores',uid);
+        const shared = includeScore ? (await tx.get(score)).data() : undefined;
+        if (!profile) throw new Error('Complete your profile to sync XP.');
+        const total = (profile.lifetimeXP || 0) + finalXP;
+        tx.set(eventRef, { ...newEvent, createdAt: serverTimestamp() });
+        if (shared && shared.handle === profile.userNameNormalized) tx.update(score,{xp:total});
+        tx.update(userRef, { lifetimeXP: total, level: calculateLevel(total).level, updatedAt: serverTimestamp() });
       });
-
-      // Update user lifetime XP
-      const userRef = doc(db, 'users', params.userId);
-      logFirestoreWrite('xpService:awardXP:user', `users/${params.userId}`, 'set');
-      await setDoc(
-        userRef,
-        {
-          lifetimeXP: newLifetimeXP,
-          level: calculateLevel(newLifetimeXP).level,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
+      try {
+        await saveAward(true);
+      } catch (error: any) {
+        // A staged release may have profile rules before rankings are enabled.
+        if (error.code !== 'permission-denied') throw error;
+        await saveAward(false);
+      }
     } catch (err) {
       console.warn('Could not sync XP to Firestore:', err);
     }
@@ -355,3 +364,4 @@ export async function syncUserXPFromCloud(userId: string, force = false): Promis
   xpCacheTimestamp = Date.now();
   return getStoredLifetimeXP();
 }
+

@@ -59,7 +59,8 @@ export default function Onboarding() {
   const { user, profile, userProfile, updateProfile, onboardingCompleted } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const destination = searchParams.get('redirect') === '/social' ? '/social' : searchParams.get('redirect') === '/sync' ? '/sync' : '/';
+  const next = searchParams.get('redirect') || '/';
+  const destination = /^\/(social|sync)(\?|$)/.test(next) ? next : '/';
   const isReplay = searchParams.get('replay') === 'true';
 
   // Step state: 0 = Intro, 1 = Name, 2 = Goals
@@ -768,3 +769,4 @@ export default function Onboarding() {
     </div>
   );
 }
+

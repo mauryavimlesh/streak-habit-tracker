@@ -17,10 +17,10 @@ import {
   query,
   serverTimestamp,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { db, auth } from './firebase';
 import { isCloudSyncableUser } from './authUtils';
 import { Habit } from './habitService';
-import { getTodayDateKey, parseDateKey } from './dateUtils';
+import { getTodayDateKey, parseDateKey, addDays } from './dateUtils';
 
 export interface ChallengeParticipant {
   uid: string;
@@ -49,7 +49,7 @@ export interface Challenge {
   createdAt: string;
 }
 
-const LOCAL_CHALLENGES_KEY = 'streak_challenges_v1';
+const challengeKey = () => 'streak_challenges_v1:' + (auth.currentUser?.uid || 'guest');
 
 // Seed community challenges if empty
 export const DEFAULT_COMMUNITY_CHALLENGES: Challenge[] = [
@@ -102,15 +102,15 @@ export const DEFAULT_COMMUNITY_CHALLENGES: Challenge[] = [
 
 export function getLocalChallenges(): Challenge[] {
   try {
-    const raw = localStorage.getItem(LOCAL_CHALLENGES_KEY);
+    const raw = localStorage.getItem(challengeKey()) || localStorage.getItem('streak_challenges_v1');
     if (raw) return JSON.parse(raw);
   } catch {}
-  return DEFAULT_COMMUNITY_CHALLENGES;
+  return DEFAULT_COMMUNITY_CHALLENGES.map(c => ({...c,participants:{}}));
 }
 
 export function saveLocalChallenges(challenges: Challenge[]): void {
   try {
-    localStorage.setItem(LOCAL_CHALLENGES_KEY, JSON.stringify(challenges));
+    localStorage.setItem(challengeKey(), JSON.stringify(challenges));
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('streak_challenges_updated', { detail: challenges }));
     }
@@ -141,7 +141,7 @@ export function calculateChallengeProgressFromHabits(
   const habitId = matchingHabit.id!;
   const targetVal = matchingHabit.targetValue || 1;
 
-  let completedDays = 0;
+  const completed = new Set<string>();
   const start = parseDateKey(challenge.startDate).getTime();
   const end = parseDateKey(challenge.endDate).getTime();
 
@@ -150,11 +150,12 @@ export function calculateChallengeProgressFromHabits(
     const logDate = parseDateKey(log.date).getTime();
     if (logDate >= start && logDate <= end) {
       if (log.status === 'completed' || (log.progressValue || 0) >= targetVal) {
-        completedDays++;
+        completed.add(log.date);
       }
     }
   }
 
+  const completedDays = completed.size;
   const percent = Math.min(100, Math.round((completedDays / targetCount) * 100));
   const isCompleted = completedDays >= targetCount;
 
@@ -179,6 +180,8 @@ export async function joinChallenge(
   const challenge = list.find((c) => c.id === challengeId);
   if (!challenge) return { success: false };
 
+  challenge.startDate = getTodayDateKey();
+  challenge.endDate = addDays(challenge.startDate, challenge.durationDays - 1);
   if (!challenge.participants) challenge.participants = {};
 
   challenge.participants[userId] = {
@@ -192,18 +195,6 @@ export async function joinChallenge(
   };
 
   saveLocalChallenges(list);
-
-  if (isCloudSyncableUser(userId)) {
-    try {
-      const cRef = doc(db, 'challenges', challengeId);
-      await updateDoc(cRef, {
-        [`participants.${userId}`]: challenge.participants[userId],
-        updatedAt: serverTimestamp(),
-      });
-    } catch (err) {
-      console.warn('Could not sync challenge join to Firestore:', err);
-    }
-  }
 
   return { success: true, challenge };
 }
@@ -252,3 +243,4 @@ export async function createChallenge(
 
   return newChallenge;
 }
+
