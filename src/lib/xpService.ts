@@ -297,18 +297,25 @@ export async function awardXP(params: AwardXPParams): Promise<AwardXPResult> {
       const uid = params.userId;
       const eventRef = doc(db, 'users', uid, 'xpEvents', encodeURIComponent(eventId));
       const userRef = doc(db, 'users', uid);
-      await runTransaction(db, async tx => {
+      const saveAward = (includeScore: boolean) => runTransaction(db, async tx => {
         const event = await tx.get(eventRef);
         if (event.exists()) return;
         const profile = (await tx.get(userRef)).data();
         const score = doc(db,'focusScores',uid);
-        const shared = (await tx.get(score)).data();
+        const shared = includeScore ? (await tx.get(score)).data() : undefined;
         if (!profile) throw new Error('Complete your profile to sync XP.');
         const total = (profile.lifetimeXP || 0) + finalXP;
         tx.set(eventRef, { ...newEvent, createdAt: serverTimestamp() });
         if (shared && shared.handle === profile.userNameNormalized) tx.update(score,{xp:total});
         tx.update(userRef, { lifetimeXP: total, level: calculateLevel(total).level, updatedAt: serverTimestamp() });
       });
+      try {
+        await saveAward(true);
+      } catch (error: any) {
+        // A staged release may have profile rules before rankings are enabled.
+        if (error.code !== 'permission-denied') throw error;
+        await saveAward(false);
+      }
     } catch (err) {
       console.warn('Could not sync XP to Firestore:', err);
     }

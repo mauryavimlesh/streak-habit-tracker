@@ -470,7 +470,7 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
           </button>
         )}
         {guest ? (
-          <p>Local timer · Sign in to earn Focus XP.</p>
+          <p>Local timer · No Focus XP is recorded.</p>
         ) : (
           <p>
             1 Focus XP per full minute.{' '}

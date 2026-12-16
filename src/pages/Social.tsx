@@ -82,12 +82,17 @@ export default function Social() {
     }
   };
   const uid = me.uid;
-  const clock = useRecord(uid ? 'focusClocks/' + uid : '', fail);
-  const mine = useRecord(uid ? 'focusScores/' + uid : '', fail);
+  const [limited, setLimited] = useState(false);
+  const cloudError = (error: any) => {
+    if (error.code === 'permission-denied') setLimited(true);
+    else fail(error);
+  };
+  const clock = useRecord(uid ? 'focusClocks/' + uid : '', cloudError);
+  const mine = useRecord(uid ? 'focusScores/' + uid : '', cloudError);
   const friends = useRows(uid && !solo ? 'friends' : '', fail, where('userId', '==', uid));
   const incoming = useRows(uid && !solo ? 'friend_requests' : '', fail, where('receiverUid', '==', uid));
   const outgoing = useRows(uid && !solo ? 'friend_requests' : '', fail, where('senderUid', '==', uid));
-  const signals = useRows(uid && !solo ? 'studySignals' : '', fail, where('to', '==', uid));
+  const signals = useRows(uid && !solo ? 'studySignals' : '', cloudError, where('to', '==', uid));
   const blocks = useRows(uid && !solo ? 'users/' + uid + '/blocked' : '', fail);
   const blocked = blocks.map((b) => b.id);
   const requests = incoming.filter((r) => r.status === 'pending' && !blocked.includes(r.senderUid));
@@ -227,11 +232,14 @@ export default function Social() {
         )}
       </header>
       {!panel && feedback}
-      {solo || room ? (
+      {limited && (
+        <p role="status">Shared rooms and rankings are unavailable. You can still focus on this device.</p>
+      )}
+      {limited && room ? <button onClick={() => nav('/focus')}>Start a local timer</button> : solo || room ? (
         <>
-          <Session key={room || 'solo'} id={room} {...common} />
-          {solo && uid && <Summary {...common} />}
-          {solo && (
+          <Session key={room || 'solo'} id={room} {...common} me={limited ? {uid:'',handle:''} : me} />
+          {solo && uid && !limited && <Summary {...common} />}
+          {solo && !limited && (
             <button onClick={() => go('rooms')}>
               Study with friends <ArrowRight />
             </button>
@@ -271,8 +279,8 @@ export default function Social() {
                   your circle.
                 </h2>
                 <p>One timer. Your own goal.</p>
-                <button className="primary" onClick={() => go('rooms')}>
-                  Study rooms <ArrowRight />
+                <button className="primary" onClick={() => limited ? nav('/focus') : go('rooms')}>
+                  {limited ? 'Solo focus' : 'Study rooms'} <ArrowRight />
                 </button>
               </section>
               {signals
@@ -358,11 +366,12 @@ export default function Social() {
               ))}
             </>
           )}
-          {tab === 'rooms' && <RoomList {...common} />}
-          {tab === 'rankings' && <Board {...common} friends={friends} blocked={blocked} />}
+          {limited && ['rooms','rankings'].includes(tab) && <button onClick={() => nav('/focus')}>Open solo focus</button>}
+          {!limited && tab === 'rooms' && <RoomList {...common} />}
+          {!limited && tab === 'rankings' && <Board {...common} friends={friends} blocked={blocked} />}
           {tab === 'challenges' && (
             <>
-              <RoomList key="battle" {...common} challenge />
+              {!limited && <RoomList key="battle" {...common} challenge />}
               <h2>Habit sprints</h2>
               {challenges.map((c) => {
                 const progress = calculateChallengeProgressFromHabits(
