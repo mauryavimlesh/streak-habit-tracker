@@ -22,7 +22,7 @@ import {
   trackHabitUncompleted
 } from './analyticsService';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
-import { isCloudSyncableUser } from './authUtils';
+import { isCloudSyncableUser, isGuestRecord } from './authUtils';
 import { logFirestoreRead, logFirestoreWrite } from './firestoreLogger';
 
 export type HabitFrequency = 'daily' | 'selected_days' | 'weekly' | 'custom';
@@ -865,7 +865,7 @@ export const syncLocalToCloud = async (userId: string) => {
   const localHabits = readLocalHabits();
   let syncedHabits = 0;
   for (const habit of localHabits) {
-    if (!habit.userId || habit.userId === 'local' || habit.userId !== userId) {
+    if (isGuestRecord(habit.userId)) {
       habit.userId = userId;
       let targetDocId = habit.id || 'habit_' + Date.now();
       if (targetDocId.startsWith('default-')) {
@@ -905,7 +905,7 @@ export const syncLocalToCloud = async (userId: string) => {
   const localLogs = readLocalLogs();
   let syncedLogs = 0;
   for (const log of localLogs) {
-    if (!log.userId || log.userId === 'local' || log.userId !== userId) {
+    if (isGuestRecord(log.userId)) {
       log.userId = userId;
       const targetDocId = log.id || 'log_' + Date.now();
       const targetDocRef = doc(db, 'habit_logs', targetDocId);

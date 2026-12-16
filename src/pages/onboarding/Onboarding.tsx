@@ -59,15 +59,16 @@ export default function Onboarding() {
   const { user, profile, userProfile, updateProfile, onboardingCompleted } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const destination = searchParams.get('redirect') === '/social' ? '/social' : searchParams.get('redirect') === '/sync' ? '/sync' : '/';
   const isReplay = searchParams.get('replay') === 'true';
 
   // Step state: 0 = Intro, 1 = Name, 2 = Goals
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(user ? 1 : 0);
   const [direction, setDirection] = useState(1); // 1 = forward, -1 = back
   
   // Form state
   const initialName = userProfile?.displayName || userProfile?.name || profile?.displayName || profile?.name || '';
-  const [name, setName] = useState(initialName === 'Vimlesh' && !isReplay ? '' : initialName);
+  const [name, setName] = useState(initialName);
   const [nameHint, setNameHint] = useState<string | null>(null);
   
   const [username, setUsername] = useState(userProfile?.userName || profile?.userName || '');
@@ -87,7 +88,7 @@ export default function Onboarding() {
   // If already completed and not in replay mode, redirect to main dashboard
   useEffect(() => {
     if (!isReplay && (onboardingCompleted || profile?.onboardingCompleted || profile?.hasCompletedOnboarding)) {
-      navigate('/', { replace: true });
+      navigate(destination, { replace: true });
     }
   }, [onboardingCompleted, profile?.onboardingCompleted, profile?.hasCompletedOnboarding, isReplay, navigate]);
 
@@ -122,8 +123,10 @@ export default function Onboarding() {
     setUsernameStatus('checking');
     setUsernameError(null);
 
+    let active = true;
     const timer = setTimeout(async () => {
       const res = await checkUsernameAvailability(cleaned, user.uid);
+      if (!active) return;
       if (res.available) {
         setUsernameStatus('available');
         setUsernameError(null);
@@ -133,7 +136,7 @@ export default function Onboarding() {
       }
     }, 500);
 
-    return () => clearTimeout(timer);
+    return () => { active = false; clearTimeout(timer); };
   }, [username, user]);
 
   const goToStep = (newStep: number) => {
@@ -253,10 +256,11 @@ export default function Onboarding() {
       // Short tactile delay for smooth feedback
       setTimeout(() => {
         setIsSubmitting(false);
-        navigate('/', { replace: true });
+        navigate(destination, { replace: true });
       }, 150);
     } catch (err: any) {
-      console.error("Onboarding completion failed:", err);
+      setUsernameError('Could not save your profile. Check your connection and try again.');
+      goToStep(1);
       setIsSubmitting(false);
     }
   };

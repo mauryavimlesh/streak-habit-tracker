@@ -1,3 +1,4 @@
+import { compressImageFile } from '../../lib/imageUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   signInWithEmailAndPassword,
@@ -53,7 +54,7 @@ type AuthMode = 'login' | 'signup' | 'forgot_password';
 export default function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, continueAsGuest, updateProfile, saveUserProfileToFirestore, migrateGuestData } = useAuth();
+  const { user, continueAsGuest, updateProfile, migrateGuestData } = useAuth();
 
   // Mode & Step state
   const [mode, setMode] = useState<AuthMode>(() => {
@@ -90,11 +91,9 @@ export default function Login() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Redirect if already authenticated
-  if (user && !user.isAnonymous && signupStep !== 4) {
-    const redirectUrl = searchParams.get('redirect') || '/';
-    return <Navigate to={redirectUrl} replace />;
-  }
+  const pendingUid = useRef<string | null>(null);
+  const target = searchParams.get('redirect') || '/';
+  const redirectUrl = /^\/(?![\/\\])/.test(target) && !target.startsWith('/login') ? target : '/';
 
   // Debounced username availability checker
   useEffect(() => {
@@ -117,8 +116,10 @@ export default function Login() {
     }
 
     setUsernameStatus({ checking: true, available: null });
+    let active = true;
     const timer = setTimeout(async () => {
       const result = await checkUsernameAvailability(clean, user?.uid);
+      if (!active) return;
       setUsernameStatus({
         checking: false,
         available: result.available,
@@ -126,7 +127,7 @@ export default function Login() {
       });
     }, 500);
 
-    return () => clearTimeout(timer);
+    return () => { active = false; clearTimeout(timer); };
   }, [username, mode, signupStep, user]);
 
   // Password strength calculation
@@ -149,7 +150,7 @@ export default function Login() {
   const passwordStrength = getPasswordStrength(password);
 
   // Handle Photo File selection
-  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -158,18 +159,24 @@ export default function Login() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setAvatarDataUrl(reader.result as string);
-      triggerHaptic('selection');
-    };
-    reader.readAsDataURL(file);
     e.target.value = '';
+    setLoading(true);
+    setError(null);
+    try {
+      const photo = await compressImageFile(file, 320, 0.8);
+      if (photo.length > 200000) throw new Error();
+      setAvatarDataUrl(photo);
+      triggerHaptic('selection');
+    } catch {
+      setError('Choose a smaller photo, or continue with your initials.');
+    } finally { setLoading(false); }
   };
 
   // Convert technical Firebase auth codes to human messages
   const formatAuthError = (err: any): string => {
     const code = err?.code || '';
+    if (code === 'permission-denied') return 'Profile changes were denied. Please retry or contact support.';
+    if (code === 'auth/operation-not-allowed') return 'This sign-in method is unavailable. Try another method.';
     if (code === 'auth/invalid-email') return 'Please enter a valid email address.';
     if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
       return 'Incorrect email or password.';
@@ -197,8 +204,7 @@ export default function Login() {
     try {
       await signInWithEmailAndPassword(auth, email.trim(), password);
       triggerHaptic('success');
-      const redirectUrl = searchParams.get('redirect') || '/';
-      navigate(redirectUrl);
+      navigate(redirectUrl, { replace: true });
     } catch (err: any) {
       setError(formatAuthError(err));
       triggerHaptic('warning');
@@ -285,32 +291,20 @@ export default function Login() {
       const localXP = getStoredLifetimeXP();
       const localStreak = calculateGlobalHabitStreak(localHabits, localLogs).currentStreak;
 
-      let signedInUser = auth.currentUser;
-
-      // 1. Create or link user in Firebase Auth
-      if (user && user.isAnonymous) {
-        const credential = EmailAuthProvider.credential(cleanEmail, password);
-        try {
-          const res = await linkWithCredential(user, credential);
-          signedInUser = res.user;
-        } catch (linkErr: any) {
-          if (linkErr.code === 'auth/credential-already-in-use') {
-            const res = await signInWithEmailAndPassword(auth, cleanEmail, password);
-            signedInUser = res.user;
-          } else {
-            throw linkErr;
-          }
-        }
-      } else {
-        const res = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-        signedInUser = res.user;
+      // A claim can lose a race after Firebase Auth has already succeeded.
+      // Resume only the account created by this form.
+      let uid = pendingUid.current;
+      if (uid && auth.currentUser?.uid !== uid) {
+        throw new Error('Your session changed. Please sign in again.');
       }
-
-      if (!signedInUser) {
-        throw new Error('Authentication failed. Please try again.');
+      if (!uid) {
+        const result = user?.isAnonymous
+          ? await linkWithCredential(user, EmailAuthProvider.credential(cleanEmail, password))
+          : await createUserWithEmailAndPassword(auth, cleanEmail, password);
+        uid = result.user.uid;
+        pendingUid.current = uid;
+        setPassword('');
       }
-
-      const uid = signedInUser.uid;
 
       // 2. ATOMIC Username Claim in Firestore
       const claimResult = await claimUsername(uid, cleanUser);
@@ -318,17 +312,7 @@ export default function Login() {
         throw new Error(claimResult.error || 'Failed to claim username.');
       }
 
-      // 3. Save Profile in Firestore
-      await saveUserProfileToFirestore({
-        name: cleanDisplay,
-        displayName: cleanDisplay,
-        userName: cleanUser,
-        avatarUrl: avatarDataUrl || '',
-        onboardingCompleted: true,
-        hasCompletedOnboarding: true,
-      }, uid);
-
-      // 4. Update memory profile
+      // Confirm the profile write before presenting success.
       await updateProfile({
         name: cleanDisplay,
         displayName: cleanDisplay,
@@ -341,7 +325,11 @@ export default function Login() {
       // 5. Migrate Guest Records if applicable
       if (hadGuestData || localHabits.length > 0 || localXP > 0) {
         try {
-          await migrateGuestData();
+          const migration = await migrateGuestData();
+          if (!migration?.success || (!localHabits.length && !localXP && !localStreak)) {
+            navigate(redirectUrl, { replace: true });
+            return;
+          }
           setMigratedStats({
             habits: localHabits.length,
             xp: localXP,
@@ -355,11 +343,10 @@ export default function Login() {
         }
       }
 
-      // Direct success
       triggerHaptic('success');
-      const redirectUrl = searchParams.get('redirect') || '/';
-      navigate(redirectUrl);
+      navigate(redirectUrl, { replace: true });
     } catch (err: any) {
+      if (pendingUid.current) setSignupStep(2);
       setError(formatAuthError(err));
       triggerHaptic('warning');
     } finally {
@@ -392,16 +379,8 @@ export default function Login() {
         result = await signInWithPopup(auth, provider);
       }
 
-      // If successful, migrate guest data if available
-      if (hasGuestDataToMigrate()) {
-        try {
-          await migrateGuestData();
-        } catch {}
-      }
-
       triggerHaptic('success');
-      const redirectUrl = searchParams.get('redirect') || '/';
-      navigate(redirectUrl);
+      navigate(redirectUrl, { replace: true });
     } catch (err: any) {
       const code = err?.code || '';
       // User closed the popup or initiated another popup: intentional dismissal, do not treat as an error
@@ -433,9 +412,13 @@ export default function Login() {
   const handleContinueAsGuest = () => {
     triggerHaptic('tap');
     continueAsGuest();
-    const redirectUrl = searchParams.get('redirect') || '/';
-    navigate(redirectUrl);
+    navigate('/', { replace: true });
   };
+
+  // Keep hooks unconditional, and keep the form mounted until setup finishes.
+  if (user && !user.isAnonymous && !loading && !pendingUid.current && signupStep !== 4) {
+    return <Navigate to={redirectUrl} replace />;
+  }
 
   return (
     <div className="min-h-screen bg-[#07090e] text-white flex flex-col justify-center relative overflow-hidden">
@@ -454,7 +437,7 @@ export default function Login() {
           <div className="absolute top-10 right-10 w-72 h-72 bg-accent-primary/5 rounded-full blur-3xl pointer-events-none" />
 
           {/* Form Container */}
-          <div className="w-full max-w-[420px] mx-auto space-y-6">
+          <div className="w-full max-w-[440px] mx-auto space-y-6 rounded-[28px] border border-white/10 bg-gradient-to-br from-white/[0.065] to-white/[0.015] p-5 sm:p-8 shadow-[0_24px_80px_#0005] backdrop-blur-xl">
             {/* Top Brand Logo & Mobile Storytelling Header */}
             <div className="text-center space-y-3">
               <div 
@@ -463,7 +446,7 @@ export default function Login() {
               >
                 <img
                   src="/logo.png"
-                  alt="STREAK Logo"
+                  alt="" onError={e => { e.currentTarget.hidden = true; }}
                   width={44}
                   height={44}
                   className="w-11 h-11 object-contain drop-shadow-[0_0_20px_rgba(140,238,40,0.35)] group-hover:scale-105 transition-transform"
@@ -473,25 +456,15 @@ export default function Login() {
                 </span>
               </div>
 
-              {/* Mobile Compact Momentum Indicator */}
-              <div className="lg:hidden flex items-center justify-center gap-3 py-1 px-3 rounded-full bg-white/[0.03] border border-white/5 mx-auto max-w-fit text-[11px] text-[#8c94a8]">
-                <span className="flex items-center gap-1 text-amber-400 font-semibold">
-                  <Flame className="w-3.5 h-3.5 fill-amber-400" />
-                  21d Streak
-                </span>
-                <span className="text-white/20">·</span>
-                <span className="flex items-center gap-1 text-cyan-400 font-semibold">
-                  <Zap className="w-3.5 h-3.5" />
-                  +240 XP
-                </span>
-                <span className="text-white/20">·</span>
-                <span className="text-accent-primary font-semibold">85% Momentum</span>
-              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {pendingUid.current ? 'Account created. Finish your profile to continue.' : 'Claim your @username, connect with friends and sync your habits.'}
+              </p>
             </div>
 
             {/* Error Banner */}
             {error && (
               <motion.div
+                role="alert"
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 flex items-start gap-2.5 text-xs text-rose-300"
@@ -511,7 +484,7 @@ export default function Login() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 10 }}
                 transition={{ duration: 0.2 }}
-                className="p-6 sm:p-7 rounded-[32px] bg-[#121622]/90 border border-white/10 shadow-2xl backdrop-blur-xl space-y-5"
+                className="space-y-5"
               >
                 <div className="space-y-1 text-left">
                   <h1 className="text-2xl font-bold text-white tracking-tight">Welcome back.</h1>
@@ -569,7 +542,7 @@ export default function Login() {
                         placeholder="you@domain.com"
                         required
                         disabled={loading}
-                        className="w-full py-3 px-4 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-[#555f75] text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
+                        className="w-full py-3 px-4 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-slate-500 text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
                       />
                     </div>
                   </div>
@@ -600,7 +573,7 @@ export default function Login() {
                         placeholder="••••••••••••"
                         required
                         disabled={loading}
-                        className="w-full py-3 pl-4 pr-10 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-[#555f75] text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
+                        className="w-full py-3 pl-4 pr-10 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-slate-500 text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
                       />
                       <button
                         type="button"
@@ -653,8 +626,8 @@ export default function Login() {
                   <div>
                     <button
                       type="button"
-                      onClick={handleContinueAsGuest}
-                      className="text-[11px] text-[#555f75] hover:text-[#8c94a8] transition-colors cursor-pointer underline decoration-dotted"
+                      disabled={loading} onClick={handleContinueAsGuest}
+                      className="text-[11px] text-slate-400 hover:text-white transition-colors cursor-pointer underline decoration-dotted"
                     >
                       Continue as Guest (explore locally)
                     </button>
@@ -673,29 +646,19 @@ export default function Login() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -10 }}
                 transition={{ duration: 0.2 }}
-                className="p-6 sm:p-7 rounded-[32px] bg-[#121622]/90 border border-white/10 shadow-2xl backdrop-blur-xl space-y-5"
+                className="space-y-5"
               >
                 {/* Minimal Progress Indicator */}
                 {signupStep < 4 && (
-                  <div className="flex items-center justify-between pb-2 border-b border-white/5">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold">
-                      <span className={`px-2 py-0.5 rounded-full ${signupStep === 1 ? 'bg-accent-primary text-black font-bold' : 'text-[#7d8495] bg-white/5'}`}>
-                        01 Account
-                      </span>
-                      <span className="text-[#3b4356]">──</span>
-                      <span className={`px-2 py-0.5 rounded-full ${signupStep === 2 ? 'bg-accent-primary text-black font-bold' : 'text-[#7d8495] bg-white/5'}`}>
-                        02 Identity
-                      </span>
-                      <span className="text-[#3b4356]">──</span>
-                      <span className={`px-2 py-0.5 rounded-full ${signupStep === 3 ? 'bg-accent-primary text-black font-bold' : 'text-[#7d8495] bg-white/5'}`}>
-                        03 Profile
-                      </span>
-                    </div>
-
-                    <span className="text-[10px] text-[#555f75] font-mono">
-                      Step {signupStep} of 3
-                    </span>
-                  </div>
+                  <ol aria-label="Signup progress" className="grid grid-cols-3 gap-2">
+                    {['Account', 'Identity', 'Profile'].map((label, i) => (
+                      <li key={label} aria-current={signupStep === i + 1 ? 'step' : undefined}
+                        className={`text-[11px] font-semibold tracking-wide ${signupStep === i+1 ? 'text-white' : 'text-slate-400'}`}>
+                        <div className={`h-1 rounded-full mb-2 transition-colors ${signupStep >= i+1 ? 'bg-accent-primary' : 'bg-white/10'}`} />
+                        {label}
+                      </li>
+                    ))}
+                  </ol>
                 )}
 
                 {/* ── STEP 1: ACCOUNT (Email + Password) ── */}
@@ -744,7 +707,7 @@ export default function Login() {
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@domain.com"
                         required
-                        className="w-full py-3 px-4 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-[#555f75] text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
+                        className="w-full py-3 px-4 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-slate-500 text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
                       />
                     </div>
 
@@ -761,7 +724,7 @@ export default function Login() {
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="At least 6 characters"
                           required
-                          className="w-full py-3 pl-4 pr-10 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-[#555f75] text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
+                          className="w-full py-3 pl-4 pr-10 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-slate-500 text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
                         />
                         <button
                           type="button"
@@ -837,12 +800,12 @@ export default function Login() {
                         type="text"
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
-                        placeholder="e.g. Vimlesh"
+                        aria-label="Display name" placeholder="Your name"
                         maxLength={40}
                         required
-                        className="w-full py-3 px-4 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-[#555f75] text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
+                        className="w-full py-3 px-4 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-slate-500 text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
                       />
-                      <p className="text-[10px] text-[#555f75]">Shown on your dashboard & greetings</p>
+                      <p className="text-[11px] text-slate-400">Shown on your dashboard & greetings</p>
                     </div>
 
                     {/* Unique Username */}
@@ -867,10 +830,10 @@ export default function Login() {
                           type="text"
                           value={username}
                           onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
-                          placeholder="username"
+                          aria-label="Unique username" placeholder="username"
                           maxLength={20}
                           required
-                          className={`w-full py-3 pl-8 pr-10 rounded-xl bg-white/[0.03] border text-white font-mono placeholder-[#555f75] text-xs outline-none transition-all ${
+                          className={`w-full py-3 pl-8 pr-10 rounded-xl bg-white/[0.03] border text-white font-mono placeholder-slate-500 text-xs outline-none transition-all ${
                             usernameStatus.available === true
                               ? 'border-emerald-500/60 focus:border-emerald-500'
                               : usernameStatus.available === false
@@ -893,7 +856,7 @@ export default function Login() {
                           {usernameStatus.available ? '✓' : '✕'} {usernameStatus.message}
                         </p>
                       )}
-                      <p className="text-[10px] text-[#555f75]">
+                      <p className="text-[11px] text-slate-400">
                         Letters, numbers, and underscores (3-20 chars). Permanent social handle.
                       </p>
                     </div>
@@ -901,7 +864,7 @@ export default function Login() {
                     <div className="flex items-center gap-2 pt-2">
                       <button
                         type="button"
-                        onClick={() => setSignupStep(1)}
+                        disabled={!!pendingUid.current} onClick={() => setSignupStep(1)}
                         className="py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-white font-medium text-xs tracking-tight transition-all cursor-pointer border border-white/10 flex items-center gap-1.5"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
@@ -978,7 +941,7 @@ export default function Login() {
                           </button>
                         )}
                         {!avatarDataUrl && (
-                          <p className="text-[10px] text-[#555f75]">Or continue with clean initials badge</p>
+                          <p className="text-[11px] text-slate-400">Or continue with clean initials badge</p>
                         )}
                       </div>
                     </div>
@@ -1076,8 +1039,7 @@ export default function Login() {
                       type="button"
                       onClick={() => {
                         triggerHaptic('tap');
-                        const redirectUrl = searchParams.get('redirect') || '/';
-                        navigate(redirectUrl);
+                        navigate(redirectUrl, { replace: true });
                       }}
                       className="w-full py-3.5 px-4 rounded-xl bg-accent-primary hover:bg-[#9eff38] active:scale-[0.98] text-black font-extrabold text-xs tracking-tight transition-all cursor-pointer shadow-lg shadow-accent-primary/25 flex items-center justify-center gap-2"
                     >
@@ -1099,7 +1061,7 @@ export default function Login() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -10 }}
                 transition={{ duration: 0.2 }}
-                className="p-6 sm:p-7 rounded-[32px] bg-[#121622]/90 border border-white/10 shadow-2xl backdrop-blur-xl space-y-5"
+                className="space-y-5"
               >
                 {!forgotSuccess ? (
                   <form onSubmit={handleForgotPasswordSubmit} className="space-y-4 text-left">
@@ -1124,7 +1086,7 @@ export default function Login() {
                         placeholder="you@domain.com"
                         required
                         disabled={loading}
-                        className="w-full py-3 px-4 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-[#555f75] text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
+                        className="w-full py-3 px-4 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-slate-500 text-xs outline-none focus:border-accent-primary/60 focus:bg-white/[0.06] transition-all"
                       />
                     </div>
 

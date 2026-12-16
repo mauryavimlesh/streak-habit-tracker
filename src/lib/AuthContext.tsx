@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
 import { User, onAuthStateChanged, signOut as fbSignOut } from 'firebase/auth';
 import { auth, db } from './firebase';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { clearAllLocalData } from './settingsService';
 import { saveAppearanceSettings, applyAppearanceSettings } from './themeService';
 import { syncLocalToCloud } from './habitService';
@@ -9,8 +9,8 @@ import { syncLocalTasksToCloud } from './taskService';
 import { syncLocalJournalToCloud } from './journalService';
 import { syncLocalGoalsToCloud } from './goalService';
 import { syncLocalRemindersToCloud } from './reminderService';
-import { trackLogin, trackLogout, trackSignUp, identifyUser } from './analyticsService';
-import { logFirestoreRead, logFirestoreWrite } from './firestoreLogger';
+import { trackLogin, trackLogout, identifyUser } from './analyticsService';
+import { logFirestoreWrite } from './firestoreLogger';
 import { setXPCache } from './xpService';
 import {
   migrateGuestDataToFirestore,
@@ -24,6 +24,7 @@ export interface UserProfile {
   isGuest?: boolean;
   name?: string;
   userName?: string;
+  userNameNormalized?: string;
   displayName?: string;
   email?: string;
   avatarUrl?: string;
@@ -60,13 +61,6 @@ export const STREAK_GUEST_DATA_KEY = 'streak_guest_data';
 export const LOCAL_STORAGE_PROFILE_KEY = 'streak_user_profile';
 export const LOCAL_STORAGE_ONBOARDING_KEY = 'streak_onboarding_completed';
 export const STREAK_PROFILE_UPDATED_EVENT = 'streak_profile_updated';
-
-// In-memory profile cache to prevent redundant users/{uid} reads across navigation
-let inMemoryProfileCache: UserProfile | null = null;
-let inMemoryProfileUid: string | null = null;
-let inMemoryProfileTimestamp = 0;
-const PROFILE_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
-let hasSyncedInitialOfflineData = false;
 
 export interface GuestData {
   id: string;
@@ -141,6 +135,7 @@ export const getStoredGuestData = (): GuestData | null => {
       if (parsed && typeof parsed === 'object') {
         return {
           ...parsed,
+          userName: '',
           isGuest: true,
         };
       }
@@ -181,7 +176,7 @@ export const saveGuestData = (data: Partial<GuestData>): GuestData => {
       isGuest: true,
       displayName: resolvedName,
       name: resolvedName,
-      userName: resolvedName,
+      userName: '',
       onboardingCompleted: Boolean(isCompleted),
       hasCompletedOnboarding: Boolean(isCompleted),
       updatedAt: new Date().toISOString(),
@@ -207,18 +202,18 @@ export const getOrInitGuestData = (): GuestData => {
     const legacyRaw = localStorage.getItem(LOCAL_STORAGE_PROFILE_KEY);
     if (legacyRaw) {
       const parsed = JSON.parse(legacyRaw);
-      const isDone = Boolean(parsed.onboardingCompleted ?? parsed.hasCompletedOnboarding);
+      if (!parsed.isGuest) return saveGuestData(createDefaultGuestData());
       const name = parsed.displayName || parsed.name || parsed.userName || generateRandomGuestName();
       const guest: GuestData = {
         id: `guest_${Date.now()}`,
         isGuest: true,
         displayName: name.startsWith('Guest') ? name : `Guest ${name}`,
         name: name.startsWith('Guest') ? name : `Guest ${name}`,
-        userName: name.startsWith('Guest') ? name : `Guest ${name}`,
+        userName: '',
         avatarUrl: parsed.avatarUrl || '',
         selectedGoals: parsed.selectedGoals || ['fitness', 'discipline'],
-        onboardingCompleted: isDone || true,
-        hasCompletedOnboarding: isDone || true,
+        onboardingCompleted: true,
+        hasCompletedOnboarding: true,
         createdAt: parsed.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -299,7 +294,7 @@ const AuthContext = createContext<AuthContextType>({
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(() => getOrInitGuestData());
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -323,9 +318,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     if (isAuthenticated && user) {
-      const resolvedDisplayName = profile?.displayName || profile?.name || user.displayName || 'Vimlesh';
+      const resolvedDisplayName = profile?.displayName || profile?.name || user.displayName || 'Explorer';
       const resolvedUsername = profile?.userName || '';
-      const isCompleted = Boolean(profile?.onboardingCompleted ?? profile?.hasCompletedOnboarding ?? true);
+      const isCompleted = Boolean(profile?.onboardingCompleted ?? profile?.hasCompletedOnboarding ?? false);
 
       return {
         authState: 'authenticated',
@@ -349,7 +344,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     // Guest Mode
     const rawGuestName = profile?.displayName || profile?.name || 'Guest Mindful Spark';
-    const isCompleted = Boolean(profile?.onboardingCompleted ?? profile?.hasCompletedOnboarding ?? true);
+    const isCompleted = Boolean(profile?.onboardingCompleted ?? profile?.hasCompletedOnboarding ?? false);
 
     return {
       authState: 'guest',
@@ -374,7 +369,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // Helper to persist profile fields safely to Firestore matching firestore.rules
   const saveUserProfileToFirestore = useCallback(async (data: Partial<UserProfile>, targetUid?: string) => {
     const uid = targetUid || user?.uid || auth.currentUser?.uid;
-    if (!uid) return;
+    if (!uid || uid !== auth.currentUser?.uid || auth.currentUser.isAnonymous) throw new Error('Sign in again to save changes.');
 
     try {
       const userRef = doc(db, 'users', uid);
@@ -395,8 +390,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
       
       if (data.email !== undefined) fsData.email = data.email;
-      else if (!fsData.email && auth.currentUser?.email) fsData.email = auth.currentUser.email;
-      else if (!fsData.email) fsData.email = profile?.email || '';
+      else if (auth.currentUser?.email) fsData.email = auth.currentUser.email;
+
       
       if (data.avatarUrl !== undefined) fsData.avatarUrl = data.avatarUrl || '';
       if (data.mainGoal !== undefined) fsData.mainGoal = data.mainGoal;
@@ -415,212 +410,73 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       logFirestoreWrite('AuthContext:saveUserProfile', `users/${uid}`, 'set');
       await setDoc(userRef, fsData, { merge: true });
 
-      // Keep in-memory cache fresh
-      if (inMemoryProfileCache && inMemoryProfileUid === uid) {
-        inMemoryProfileCache = {
-          ...inMemoryProfileCache,
-          ...data,
-        };
-        inMemoryProfileTimestamp = Date.now();
-      }
     } catch (err) {
       console.error('Failed to sync profile to Firestore:', err);
+      throw err;
     }
   }, []);
 
   useEffect(() => {
-    let isSigningIn = false;
-    // Safety fallback timer to prevent infinite loading state on slow networks
-    const fallbackTimer = setTimeout(() => {
-      setLoading(false);
-    }, 1200);
-
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      clearTimeout(fallbackTimer);
-      identifyUser(currentUser?.uid || null);
-
-      if (!currentUser && !isSigningIn) {
-        // Unauthenticated visitor (Guest)
+    let stopProfile = () => {};
+    const unsubscribe = onAuthStateChanged(auth, (account) => {
+      stopProfile();
+      stopProfile = () => {};
+      identifyUser(account?.uid || null);
+      setAuthError(null);
+      if (!account || account.isAnonymous) {
         setUser(null);
-        const localProfile = getStoredLocalProfile();
-        setProfile(localProfile);
+        setProfile(getOrInitGuestData());
         setLoading(false);
         return;
       }
 
-      isSigningIn = false;
-      setUser(currentUser);
-      const localProfile = getStoredLocalProfile();
-      if (localProfile) {
-        setProfile(localProfile);
-      }
-
-      // Unblock initial render immediately
-      setLoading(false);
-
-      if (currentUser && !currentUser.isAnonymous) {
-        // Asynchronous profile fetch and background cloud sync
-        (async () => {
-          try {
-            // Check in-memory profile cache before querying Firestore
-            if (
-              inMemoryProfileCache &&
-              inMemoryProfileUid === currentUser.uid &&
-              Date.now() - inMemoryProfileTimestamp < PROFILE_CACHE_TTL
-            ) {
-              setProfile(inMemoryProfileCache);
-              return;
-            }
-
-            // Migrate guest data to Firestore if present (one time)
-            if (hasGuestDataToMigrate()) {
-              try {
-                const migrationOutcome = await migrateGuestDataToFirestore(
-                  currentUser.uid,
-                  currentUser.email || undefined
-                );
-                if (migrationOutcome.success) {
-                  console.log('Guest session data successfully migrated to Firestore:', migrationOutcome);
-                }
-              } catch (migErr) {
-                console.warn('Migration notice:', migErr);
-              }
-            }
-
-            const userRef = doc(db, 'users', currentUser.uid);
-            logFirestoreRead('AuthContext:onAuthStateChanged', `users/${currentUser.uid}`);
-            const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500));
-            const userSnap: any = await Promise.race([getDoc(userRef), timeoutPromise]);
-
-            if (userSnap && userSnap.exists && userSnap.exists()) {
-              const fsData = userSnap.data() as UserProfile;
-              const isCompleted = Boolean(
-                fsData.onboardingCompleted === true ||
-                fsData.hasCompletedOnboarding === true ||
-                localProfile?.onboardingCompleted === true ||
-                localProfile?.hasCompletedOnboarding === true
-              );
-
-              const resolvedName = fsData.name || fsData.userName || (localProfile?.isGuest ? null : localProfile?.name) || currentUser.displayName || 'Vimlesh';
-              if (fsData.appearancePreference) {
-                try {
-                  const parsedTheme = JSON.parse(fsData.appearancePreference);
-                  saveAppearanceSettings(parsedTheme);
-                  applyAppearanceSettings(parsedTheme);
-                } catch (e) {}
-              }
-
-              if (typeof (fsData as any).lifetimeXP === 'number') {
-                setXPCache(currentUser.uid, (fsData as any).lifetimeXP);
-              }
-
-              const merged: UserProfile = {
-                ...localProfile,
-                ...fsData,
-                isGuest: false,
-                name: resolvedName,
-                userName: fsData.userName || '',
-                displayName: resolvedName,
-                avatarUrl: fsData.avatarUrl !== undefined ? fsData.avatarUrl : (localProfile?.avatarUrl || ''),
-                hasCompletedOnboarding: isCompleted,
-                onboardingCompleted: isCompleted,
-                selectedGoals: fsData.selectedGoals || localProfile?.selectedGoals || [],
-                mainGoal: fsData.mainGoal || localProfile?.mainGoal,
-                routinePreference: fsData.routinePreference || localProfile?.routinePreference,
-                appearancePreference: fsData.appearancePreference || localProfile?.appearancePreference,
-              };
-
-              inMemoryProfileCache = merged;
-              inMemoryProfileUid = currentUser.uid;
-              inMemoryProfileTimestamp = Date.now();
-
-              setProfile(merged);
-              try {
-                localStorage.setItem(LOCAL_STORAGE_PROFILE_KEY, JSON.stringify(merged));
-                if (isCompleted) {
-                  localStorage.setItem(LOCAL_STORAGE_ONBOARDING_KEY, 'true');
-                } else {
-                  localStorage.removeItem(LOCAL_STORAGE_ONBOARDING_KEY);
-                }
-              } catch {}
-
-              if (isCompleted && (!fsData.onboardingCompleted || !fsData.hasCompletedOnboarding)) {
-                await saveUserProfileToFirestore({
-                  name: merged.name,
-                  userName: merged.userName,
-                  avatarUrl: merged.avatarUrl,
-                  selectedGoals: merged.selectedGoals,
-                  onboardingCompleted: true,
-                  hasCompletedOnboarding: true,
-                }, currentUser.uid);
-              }
-            } else if (userSnap && (!userSnap.exists || !userSnap.exists())) {
-              // New user is detected, but no Firestore document exists yet.
-              // We do NOT create the profile document automatically in the background.
-              // We will ask them to onboarding first, where they select their unique username and profile name!
-              const isCompleted = false;
-              const initialName = (localProfile?.isGuest ? currentUser.displayName : localProfile?.name) || currentUser.displayName || 'Vimlesh';
-              const newProfile: UserProfile = {
-                email: currentUser.email || '',
-                name: initialName,
-                userName: '', // No username yet!
-                avatarUrl: localProfile?.avatarUrl || currentUser.photoURL || '',
-                hasCompletedOnboarding: false,
-                onboardingCompleted: false,
-                selectedGoals: localProfile?.selectedGoals || [],
-                mainGoal: localProfile?.mainGoal || '',
-              };
-
-              setProfile(newProfile);
-              setLoading(false);
-              // Do NOT track sign up or write to Firestore yet; let them complete onboarding.
-            }
-
-            // Sync offline entities (only once per session)
-            if (!hasSyncedInitialOfflineData) {
-              hasSyncedInitialOfflineData = true;
-              Promise.allSettled([
-                syncLocalToCloud(currentUser.uid),
-                syncLocalTasksToCloud(currentUser.uid),
-                syncLocalJournalToCloud(currentUser.uid),
-                syncLocalGoalsToCloud(currentUser.uid),
-                syncLocalRemindersToCloud(currentUser.uid),
-              ]).then(() => {
-                trackLogin('auth_state');
-              }).catch(() => {});
-            }
-          } catch (error) {
-            console.warn("Background auth profile sync notice:", error);
-            if (localProfile) {
-              setProfile(localProfile);
-            }
-          }
-        })();
+      const uid = account.uid;
+      setLoading(true);
+      setUser(account);
+      setProfile(null);
+      trackLogin('auth_state');
+      if (hasGuestDataToMigrate()) {
+        void migrateGuestDataToFirestore(uid, account.email || undefined).catch(console.warn);
       } else {
-        setProfile(localProfile);
+        void Promise.allSettled([
+          syncLocalToCloud(uid), syncLocalTasksToCloud(uid), syncLocalJournalToCloud(uid),
+          syncLocalGoalsToCloud(uid), syncLocalRemindersToCloud(uid),
+        ]);
       }
-    });
 
-    // Cross-tab profile updates listener (other tabs only)
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === LOCAL_STORAGE_PROFILE_KEY && e.newValue) {
+      // Subscribe to this account only. A guest flag or another tab's local
+      // profile must never complete onboarding for a newly signed-in user.
+      const stop = onSnapshot(doc(db, 'users', uid), { includeMetadataChanges: true }, (snapshot) => {
+        if (auth.currentUser?.uid !== uid || snapshot.metadata.hasPendingWrites) return;
+        const data = snapshot.data() ?? {};
+        const handle = data.userNameNormalized || '';
+        const complete = Boolean(handle && (data.onboardingCompleted || data.hasCompletedOnboarding));
+        const name = data.name || account.displayName || '';
+        const next: UserProfile = {
+          ...data, isGuest: false, name, displayName: name, userName: handle,
+          email: account.email || '', avatarUrl: data.avatarUrl ?? account.photoURL ?? '',
+          onboardingCompleted: complete, hasCompletedOnboarding: complete,
+        };
+        setProfile(next);
+        setLoading(false);
+        if (typeof data.lifetimeXP === 'number') setXPCache(uid, data.lifetimeXP);
         try {
-          const parsed = JSON.parse(e.newValue);
-          setProfile((prev) => {
-            if (JSON.stringify(prev) === e.newValue) return prev;
-            return parsed;
-          });
-        } catch {}
-      }
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-
-    return () => {
-      clearTimeout(fallbackTimer);
-      unsubscribe();
-      window.removeEventListener('storage', handleStorageChange);
-    };
+          localStorage.setItem(LOCAL_STORAGE_PROFILE_KEY, JSON.stringify(next));
+          localStorage.setItem(LOCAL_STORAGE_ONBOARDING_KEY, String(complete));
+          if (data.appearancePreference) {
+            const theme = JSON.parse(data.appearancePreference);
+            saveAppearanceSettings(theme);
+            applyAppearanceSettings(theme);
+          }
+        } catch { /* Profile is still available in memory. */ }
+      }, () => {
+        if (auth.currentUser?.uid !== uid) return;
+        setAuthError('Unable to load your account.');
+        setLoading(false);
+      });
+      stopProfile = stop;
+    });
+    return () => { unsubscribe(); stopProfile(); };
   }, []);
 
   const logout = useCallback(async () => {
@@ -629,13 +485,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       await fbSignOut(auth);
     } catch (e) {
       console.error('Logout error:', e);
-    } finally {
-      clearAllLocalData();
-      setUser(null);
-      const newGuest = createDefaultGuestData();
-      saveGuestData(newGuest);
-      setProfile(newGuest);
+      throw e;
     }
+    clearAllLocalData();
+    setUser(null);
+    setProfile(saveGuestData(createDefaultGuestData()));
   }, []);
 
   const updateProfile = useCallback(async (data: Partial<UserProfile>) => {
@@ -659,40 +513,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return;
     }
 
-    let updatedResult: UserProfile | null = null;
-    setProfile((prev) => {
-      const resolvedName = data.name ?? data.displayName ?? prev?.name ?? prev?.displayName ?? currentUser.displayName ?? 'Vimlesh';
-      const resolvedUsername = data.userName !== undefined ? data.userName : (prev?.userName ?? '');
-      const updated: UserProfile = {
-        ...prev,
-        ...data,
-        isGuest: false,
-        name: resolvedName,
-        displayName: resolvedName,
-        userName: resolvedUsername,
-        avatarUrl: data.avatarUrl !== undefined ? data.avatarUrl : (prev?.avatarUrl || ''),
-        hasCompletedOnboarding: Boolean(isCompleted),
-        onboardingCompleted: Boolean(isCompleted),
-        selectedGoals: data.selectedGoals ?? prev?.selectedGoals ?? [],
-      };
-      updatedResult = updated;
-      try {
-        localStorage.setItem(LOCAL_STORAGE_PROFILE_KEY, JSON.stringify(updated));
-        if (isCompleted) {
-          localStorage.setItem(LOCAL_STORAGE_ONBOARDING_KEY, 'true');
-        }
-      } catch (e) {
-        console.error('Failed to write profile to localStorage:', e);
-      }
-      return updated;
+    // Publish only confirmed writes. The profile listener handles other tabs.
+    await saveUserProfileToFirestore(data, currentUser.uid);
+    if (auth.currentUser?.uid !== currentUser.uid) return;
+    setProfile(prev => {
+      const name = data.name ?? data.displayName ?? prev?.name ?? '';
+      return { ...prev, ...data, name, displayName: name, isGuest: false };
     });
-
-    // Sync to Firestore
-    if (updatedResult) {
-      await saveUserProfileToFirestore(updatedResult);
-    } else {
-      await saveUserProfileToFirestore(data);
-    }
   }, [saveUserProfileToFirestore]);
 
   const removeProfilePhoto = useCallback(async () => {
@@ -707,7 +534,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [updateProfile]);
 
   const continueAsGuest = useCallback((customName?: string): GuestData => {
-    const newGuest = createDefaultGuestData(customName);
+    const newGuest = getStoredGuestData() || createDefaultGuestData(customName);
     saveGuestData(newGuest);
     setProfile(newGuest);
     setUser(null);

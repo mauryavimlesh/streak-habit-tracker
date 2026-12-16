@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore';
 import { trackReminderCreated, trackReminderTriggered } from './analyticsService';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
-import { isCloudSyncableUser } from './authUtils';
+import { isCloudSyncableUser, isGuestRecord } from './authUtils';
 import { VibrationPatternType } from './alarmAudio';
 import { logFirestoreRead, logFirestoreWrite } from './firestoreLogger';
 
@@ -1027,6 +1027,7 @@ export async function syncLocalRemindersToCloud(userId: string) {
   if (!isCloudSyncableUser(userId)) return;
   const localReminders = readLocalReminders();
   for (const reminder of localReminders) {
+    if (!isGuestRecord(reminder.userId) && reminder.userId !== userId) continue;
     const targetDocId = reminder.id || generateStableReminderId();
     reminder.id = targetDocId;
     reminder.userId = userId;

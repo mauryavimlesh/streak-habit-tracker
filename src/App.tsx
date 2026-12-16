@@ -58,25 +58,29 @@ import { PWAUpdateToast } from './components/pwa/PWAUpdateToast';
 import { OfflineStatusBanner } from './components/pwa/OfflineStatusBanner';
 import { SplashScreen } from './components/ui/SplashScreen';
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, profile, onboardingCompleted, loading } = useAuth();
-  if (loading) {
-    return <RouteSkeleton />;
-  }
-
-  if (!user && !profile?.isGuest) {
-    return <Navigate to="/login" replace />;
-  }
-
-  const isCompleted = Boolean(
-    onboardingCompleted ||
-    profile?.onboardingCompleted ||
-    profile?.hasCompletedOnboarding ||
-    (typeof window !== 'undefined' && localStorage.getItem('streak_onboarding_completed') === 'true')
+function AccountBoundary({ children }: { children: React.ReactNode }) {
+  const { loading, authState, logout } = useAuth();
+  if (loading) return <RouteSkeleton />;
+  if (authState === 'error') return (
+    <main className="mx-auto max-w-sm p-8 text-center text-white" role="alert">
+      <h1 className="text-xl font-bold">Couldn’t load your profile</h1>
+      <p className="my-4 text-sm text-slate-300">Check your connection and try again.</p>
+      <button className="rounded-full bg-accent-primary px-5 py-3 text-black" onClick={() => window.location.reload()}>Retry</button>
+      <button className="ml-4 p-3" onClick={() => void logout()}>Sign out</button>
+    </main>
   );
-  if (!isCompleted) {
-    return <Navigate to="/onboarding" replace />;
+  return <>{children}</>;
+}
+
+function ProtectedRoute({ children, member = false }: { children: React.ReactNode; member?: boolean }) {
+  const { user, profile, onboardingCompleted, loading, isAuthenticated } = useAuth();
+  const { pathname } = useLocation();
+  if (loading) return <RouteSkeleton />;
+  const query = member ? '?redirect=' + encodeURIComponent(pathname) : '';
+  if ((member && !isAuthenticated) || (!user && !profile?.isGuest)) {
+    return <Navigate to={'/login' + query} replace />;
   }
+  if (!onboardingCompleted) return <Navigate to={'/onboarding' + query} replace />;
 
   return (
     <>
@@ -155,7 +159,7 @@ function AnimatedAppRoutes() {
           <Routes location={location}>
             {/* Public Authentication & Onboarding */}
             <Route path="/login" element={<Login />} />
-            <Route path="/onboarding" element={<Onboarding />} />
+            <Route path="/onboarding" element={<AccountBoundary><Onboarding /></AccountBoundary>} />
 
             {/* Root: Landing Page for guests/crawlers, Dashboard for authenticated users */}
             <Route path="/" element={<HomeRoute />}>
@@ -231,7 +235,7 @@ function AnimatedAppRoutes() {
             <Route
               path="/social"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute member>
                   <Social />
                 </ProtectedRoute>
               }
@@ -240,7 +244,7 @@ function AnimatedAppRoutes() {
             <Route
               path="/sync"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute member>
                   <BackupSync />
                 </ProtectedRoute>
               }

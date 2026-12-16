@@ -262,18 +262,45 @@ service cloud.firestore {
     // 4. Collection Rules
     
     // Users
+    function registered(uid) {
+      return isOwner(uid) && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function validHandle(id) {
+      return id is string && id.matches('[a-z0-9_]{3,20}')
+        && !(id in ['admin', 'administrator', 'support', 'streakloop', 'official', 'system', 'root', 'api', 'help', 'moderator', 'guest', 'null', 'undefined', 'settings', 'more', 'home', 'login', 'signup', 'profile', 'social', 'challenge', 'invite']);
+    }
+
+    function handleBelongsTo(uid, id) {
+      return validHandle(id)
+        && getAfter(/databases/$(database)/documents/usernames/$(id)).data.uid == uid;
+    }
+
+    function profileHandle(uid, previous) {
+      let id = incoming().get('userNameNormalized', '');
+      let name = incoming().get('userName', '');
+      return (id == '' && name == '' && previous == '')
+        || (registered(uid) && name.lower() == id && handleBelongsTo(uid, id)
+          && (previous == id || !validHandle(previous)
+            || !existsAfter(/databases/$(database)/documents/usernames/$(previous))
+            || getAfter(/databases/$(database)/documents/usernames/$(previous)).data.uid != uid));
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId);
       allow create: if isOwner(userId)
+        && profileHandle(userId, '')
         && isValidUser(incoming())
         && (!('createdAt' in incoming()) || isValidTimestamp(incoming().createdAt))
         && (!('updatedAt' in incoming()) || isValidTimestamp(incoming().updatedAt));
       allow update: if isOwner(userId)
+        && (!incoming().diff(existing()).affectedKeys().hasAny(['userName', 'userNameNormalized'])
+          || profileHandle(userId, existing().get('userNameNormalized', '')))
         && isValidUser(incoming())
         && (!('createdAt' in incoming()) || !('createdAt' in existing()) || incoming().createdAt == existing().createdAt || isValidTimestamp(incoming().createdAt))
         && (!('updatedAt' in incoming()) || isValidTimestamp(incoming().updatedAt));
 
-      match /{allSubcollections=**} {
+      match /{subcollection}/{documentId}/{nested=**} {
         allow read, write: if isOwner(userId);
       }
     }
@@ -281,19 +308,19 @@ service cloud.firestore {
     // Usernames (Atomic claim registry & public handle lookup)
     match /usernames/{usernameId} {
       allow get: if true;
-      allow list: if request.auth != null;
-      allow create: if request.auth != null 
-        && isValidId(usernameId)
-        && incoming().uid == request.auth.uid
-        && isValidUsernameDoc(incoming());
-      allow update: if request.auth != null
-        && isValidId(usernameId)
-        && existing().uid == request.auth.uid
-        && incoming().uid == request.auth.uid
-        && isValidUsernameDoc(incoming());
-      allow delete: if request.auth != null 
-        && isValidId(usernameId)
-        && existing().uid == request.auth.uid;
+      allow list: if request.auth != null && registered(request.auth.uid);
+      function linked() {
+        let uid = incoming().uid;
+        return registered(uid) && validHandle(usernameId)
+          && incoming().normalized == usernameId && incoming().username.lower() == usernameId
+          && incoming().keys().hasOnly(['uid', 'username', 'normalized', 'createdAt', 'updatedAt'])
+          && isValidUsernameDoc(incoming())
+          && getAfter(/databases/$(database)/documents/users/$(uid)).data.userNameNormalized == usernameId;
+      }
+      allow create: if linked();
+      allow update: if existing().uid == incoming().uid && linked();
+      allow delete: if registered(existing().uid)
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.userNameNormalized != usernameId;
     }
 
     // Habits
