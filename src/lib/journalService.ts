@@ -15,7 +15,7 @@ import {
 } from 'firebase/firestore';
 import { trackJournalEntryCreated, trackJournalEntryEdited, trackJournalEntryDeleted } from './analyticsService';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
-import { isCloudSyncableUser } from './authUtils';
+import { isCloudSyncableUser, isGuestRecord } from './authUtils';
 import { logFirestoreRead, logFirestoreWrite } from './firestoreLogger';
 
 export type JournalMood = 'great' | 'good' | 'neutral' | 'tired' | 'stressed';
@@ -345,7 +345,7 @@ export const syncLocalJournalToCloud = async (userId: string) => {
   const localJournal = readLocalJournal();
   let syncCount = 0;
   for (const entry of localJournal) {
-    if (!entry.userId || entry.userId === 'local' || entry.userId !== userId) {
+    if (isGuestRecord(entry.userId)) {
       entry.userId = userId;
       const targetDocId = entry.id || 'journal_' + Date.now();
       const targetDocRef = doc(db, 'journal_logs', targetDocId);

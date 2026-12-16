@@ -1,9 +1,9 @@
+import { isGuestRecord, isCloudSyncableUser } from './authUtils';
 import { db } from './firebase';
 import {
   collection,
   doc,
   writeBatch,
-  getDoc,
   serverTimestamp,
 } from 'firebase/firestore';
 import { GuestData, STREAK_GUEST_DATA_KEY } from './AuthContext';
@@ -101,7 +101,17 @@ function sanitizeNumber(num: any, fallback = 0): number {
  * @param userId - The authenticated Firebase user ID (request.auth.uid)
  * @param userEmail - Optional email of authenticated user
  */
-export async function migrateGuestDataToFirestore(
+const pending = new Map<string, Promise<MigrationResult>>();
+
+export function migrateGuestDataToFirestore(userId: string, userEmail?: string): Promise<MigrationResult> {
+  const current = pending.get(userId);
+  if (current) return current;
+  const work = importGuestRecords(userId, userEmail).finally(() => pending.delete(userId));
+  pending.set(userId, work);
+  return work;
+}
+
+async function importGuestRecords(
   userId: string,
   userEmail?: string
 ): Promise<MigrationResult> {
@@ -119,7 +129,7 @@ export async function migrateGuestDataToFirestore(
     clearedLocalStorage: false,
   };
 
-  if (!userId || typeof userId !== 'string') {
+  if (!isCloudSyncableUser(userId)) {
     result.error = 'Cannot migrate without a valid authenticated user ID.';
     return result;
   }
@@ -137,69 +147,8 @@ export async function migrateGuestDataToFirestore(
     const batch = writeBatch(db);
     let operationCount = 0;
 
-    // 2. Profile Migration
-    const userRef = doc(db, 'users', userId);
-    const userSnap = await getDoc(userRef);
-    const existingUserData = userSnap.exists() ? userSnap.data() : null;
-
-    const guestDisplayName = guestData.displayName || guestData.name || guestData.userName || '';
-    const resolvedName = existingUserData?.name || existingUserData?.userName || guestDisplayName || 'Explorer';
-    const isCompleted = Boolean(
-      existingUserData?.onboardingCompleted ??
-      existingUserData?.hasCompletedOnboarding ??
-      guestData.onboardingCompleted ??
-      guestData.hasCompletedOnboarding ??
-      true
-    );
-
-    const userPayload: Record<string, any> = {
-      name: sanitizeString(resolvedName, 100) || 'Explorer',
-      userName: sanitizeString(resolvedName, 100) || 'Explorer',
-      hasCompletedOnboarding: isCompleted,
-      onboardingCompleted: isCompleted,
-      updatedAt: serverTimestamp(),
-    };
-
-    if (!existingUserData) {
-      userPayload.createdAt = serverTimestamp();
-    }
-
-    if (userEmail || existingUserData?.email) {
-      userPayload.email = sanitizeString(userEmail || existingUserData?.email, 100);
-    }
-
-    const avatarUrl = guestData.avatarUrl || existingUserData?.avatarUrl;
-    if (avatarUrl && typeof avatarUrl === 'string' && avatarUrl.length <= 200000) {
-      userPayload.avatarUrl = avatarUrl;
-    }
-
-    const selectedGoals = guestData.selectedGoals || existingUserData?.selectedGoals;
-    if (Array.isArray(selectedGoals) && selectedGoals.length > 0) {
-      userPayload.selectedGoals = selectedGoals.slice(0, 10).map((g) => String(g).slice(0, 50));
-    }
-
-    const mainGoal = guestData.mainGoal || existingUserData?.mainGoal;
-    if (mainGoal) {
-      const sanitized = sanitizeString(mainGoal, 200);
-      if (sanitized) userPayload.mainGoal = sanitized;
-    }
-
-    const routinePref = guestData.routinePreference || existingUserData?.routinePreference;
-    if (routinePref) {
-      const sanitized = sanitizeString(routinePref, 100);
-      if (sanitized) userPayload.routinePreference = sanitized;
-    }
-
-    const appearancePref = guestData.appearancePreference || existingUserData?.appearancePreference;
-    if (appearancePref) {
-      const sanitized = sanitizeString(appearancePref, 500);
-      if (sanitized) userPayload.appearancePreference = sanitized;
-    }
-
-    batch.set(userRef, userPayload, { merge: true });
-    operationCount++;
-    result.migratedCounts.profile = true;
-
+    // Identity is owned by signup/onboarding. Import only guest records, never
+    // a generated display name or a guest completion flag into a real account.
     // 3. Habits Migration
     // Gather habits from guestData namespace with fallback to local habits
     const habitsSource: Habit[] = (Array.isArray(guestData.habits) && guestData.habits.length > 0)
@@ -213,6 +162,7 @@ export async function migrateGuestDataToFirestore(
     const validTargetTypes = ['binary', 'count', 'duration', 'quantity'];
 
     for (const habit of habitsSource) {
+      if (!isGuestRecord(habit?.userId)) throw new Error('This device contains account-owned records. Guest import stopped.');
       if (!habit || !habit.name) continue;
 
       // Ensure a valid alphanumeric Firestore document ID
@@ -275,6 +225,7 @@ export async function migrateGuestDataToFirestore(
     const validStatuses = ['completed', 'partial', 'missed', 'skipped', 'in_progress', 'failed'];
 
     for (const log of logsSource) {
+      if (!isGuestRecord(log?.userId)) throw new Error('This device contains account-owned records. Guest import stopped.');
       if (!log || !log.date) continue;
 
       // Map to newly created Firestore habit ID if it was part of this batch
@@ -319,6 +270,7 @@ export async function migrateGuestDataToFirestore(
     const validTaskTypes = ['task', 'meeting', 'event', 'reminder'];
 
     for (const task of tasksSource) {
+      if (!isGuestRecord(task?.userId)) throw new Error('This device contains account-owned records. Guest import stopped.');
       if (!task || !task.title) continue;
 
       const taskDoc = doc(collection(db, 'tasks'));
@@ -371,6 +323,7 @@ export async function migrateGuestDataToFirestore(
     const validGoalStatuses = ['in_progress', 'completed', 'paused', 'archived'];
 
     for (const goal of goalsSource) {
+      if (!isGuestRecord(goal?.userId)) throw new Error('This device contains account-owned records. Guest import stopped.');
       if (!goal || !goal.title) continue;
 
       const goalDoc = doc(collection(db, 'goals'));
@@ -426,6 +379,7 @@ export async function migrateGuestDataToFirestore(
     const validMoods = ['great', 'good', 'neutral', 'tired', 'stressed'];
 
     for (const entry of journalSource) {
+      if (!isGuestRecord(entry?.userId)) throw new Error('This device contains account-owned records. Guest import stopped.');
       if (!entry || !entry.text) continue;
 
       const journalDoc = doc(collection(db, 'journal_logs'));
@@ -464,6 +418,7 @@ export async function migrateGuestDataToFirestore(
       : readLocalReminders();
 
     for (const reminder of remindersSource) {
+      if (!isGuestRecord(reminder?.userId)) throw new Error('This device contains account-owned records. Guest import stopped.');
       if (!reminder || !reminder.title || !reminder.time) continue;
 
       const reminderDoc = doc(collection(db, 'reminders'));
@@ -511,6 +466,7 @@ export async function migrateGuestDataToFirestore(
     }
 
     // 10. ONLY AFTER SUCCESSFUL CONFIRMATION: CLEAR LOCAL GUEST STORAGE
+    if (!isCloudSyncableUser(userId) || getStoredGuestDataForMigration()?.id !== guestData.id) return result;
     clearGuestDataAfterMigration();
     result.clearedLocalStorage = true;
     result.success = true;

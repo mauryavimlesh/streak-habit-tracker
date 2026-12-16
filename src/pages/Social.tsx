@@ -94,7 +94,7 @@ export default function Social() {
   // Friend actions menu popover
   const [actionMenuFriendId, setActionMenuFriendId] = useState<string | null>(null);
 
-  const rawUsername = profile?.userName || profile?.name || 'vimlesh';
+  const rawUsername = profile?.userName || '';
   const username = rawUsername.replace(/\s+/g, '_').toLowerCase();
 
   const showToast = (msg: string) => {
@@ -117,6 +117,7 @@ export default function Social() {
   // Debounced user search
   useEffect(() => {
     if (!searchQuery.trim() || searchQuery.length < 2) {
+      setIsSearching(false);
       setSearchResults([]);
       setSearchError(null);
       return;
@@ -124,18 +125,19 @@ export default function Social() {
     setSearchError(null);
     setIsSearching(true);
 
+    let active = true;
     const timer = setTimeout(async () => {
       try {
         const results = await searchPeople(searchQuery, user?.uid);
-        setSearchResults(results);
+        if (active) setSearchResults(results);
       } catch (err) {
         console.error('Search failed:', err);
-        setSearchError("Couldn't complete search. Try again.");
+        if (active) setSearchError("Couldn't complete search. Try again.");
       } finally {
-        setIsSearching(false);
+        if (active) setIsSearching(false);
       }
     }, 500); // 500ms debounce
-    return () => clearTimeout(timer);
+    return () => { active = false; clearTimeout(timer); };
   }, [searchQuery, user?.uid]);
 
   const handleOpenInviteSheet = () => {
@@ -383,7 +385,7 @@ export default function Social() {
               <Search className="w-4 h-4 text-[#7d8495] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Search by name or @username..."
+                placeholder="Search by @username…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-10 pr-10 h-11 rounded-xl bg-background border border-[#222838] text-xs text-white placeholder:text-[#656d82] focus:outline-none focus:border-accent-primary transition-colors font-mono"
@@ -404,7 +406,7 @@ export default function Social() {
             {/* Live Search Status & Results */}
             <div className="space-y-2">
               {searchQuery.trim().length === 0 && (
-                <p className="text-[11px] text-[#7d8495] italic">Search by username or name</p>
+                <p className="text-[11px] text-[#7d8495] italic">Search by username</p>
               )}
               
               {isSearching && (
@@ -534,7 +536,7 @@ export default function Social() {
               <div className="text-center py-6 space-y-1">
                 <p className="text-xs font-semibold text-white">No friends connected yet</p>
                 <p className="text-[11px] text-[#7d8495] max-w-xs mx-auto">
-                  Find people by their username or name above, or share your invite link!
+                  Find people by their username above, or share your invite link!
                 </p>
               </div>
             ) : (

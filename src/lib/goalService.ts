@@ -15,7 +15,7 @@ import {
 } from 'firebase/firestore';
 import { trackGoalCreated, trackGoalCompleted, trackGoalUpdated, trackGoalDeleted } from './analyticsService';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
-import { isCloudSyncableUser } from './authUtils';
+import { isCloudSyncableUser, isGuestRecord } from './authUtils';
 import { logFirestoreRead, logFirestoreWrite } from './firestoreLogger';
 import { getTodayDateKey, formatDateKey, addDays } from './dateUtils';
 import {
@@ -1471,7 +1471,7 @@ export async function syncLocalGoalsToCloud(userId: string) {
   if (!isCloudSyncableUser(userId)) return;
   const localGoals = readLocalGoals();
   for (const goal of localGoals) {
-    if (!goal.userId || goal.userId === 'local' || goal.userId !== userId) {
+    if (isGuestRecord(goal.userId)) {
       goal.userId = userId;
       const targetDocId = goal.id || 'goal_' + Date.now();
       const targetDocRef = doc(db, 'goals', targetDocId);

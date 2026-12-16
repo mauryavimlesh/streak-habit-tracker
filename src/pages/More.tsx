@@ -43,8 +43,8 @@ export default function More() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Identity: Display Name vs unique @username
-  const displayName = profile?.displayName || profile?.name || 'Vimlesh';
-  const username = (profile?.userName || profile?.name || 'vimlesh').replace(/\s+/g, '_').toLowerCase();
+  const displayName = profile?.displayName || profile?.name || 'Explorer';
+  const username = (profile?.userName || '').replace(/\s+/g, '_').toLowerCase();
 
   // Social counts
   const [friendsCount, setFriendsCount] = useState(0);
@@ -303,6 +303,14 @@ export default function More() {
         </div>
       </section>
 
+      {isGuest && (
+        <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-accent-primary/10 via-white/[0.04] to-cyan-400/5 p-5 shadow-xl backdrop-blur-xl">
+          <h2 className="font-bold text-white tracking-tight">Make STREAK yours</h2>
+          <p className="mt-1.5 text-xs leading-5 text-slate-300">Choose a unique @username, add friends and keep your progress synced across devices.</p>
+          <button onClick={() => navigate('/login?tab=signup')} className="mt-4 w-full rounded-2xl bg-accent-primary py-3 text-sm font-bold text-black active:scale-[0.98]">Create account</button>
+        </section>
+      )}
+
       {/* Sign Out / Sign In Button */}
       {user && !user.isAnonymous ? (
         <div className="pt-1">
@@ -326,7 +334,7 @@ export default function More() {
             }}
             className="w-full py-3 rounded-[16px] bg-accent-primary/10 text-accent-primary font-medium text-xs hover:bg-accent-primary/20 transition-colors cursor-pointer"
           >
-            Sign In / Create Account
+            Already a member? Sign in
           </button>
         </div>
       )}

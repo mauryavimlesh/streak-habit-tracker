@@ -12,18 +12,10 @@
  * 8. Never expose internal database IDs in public links/cards.
  */
 
-import { doc, getDoc, setDoc, deleteDoc, runTransaction, serverTimestamp, collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { doc, getDoc, getDocFromServer, runTransaction, serverTimestamp, collection, query, where, getDocs, limit } from 'firebase/firestore';
 import { db } from './firebase';
 import { isCloudSyncableUser } from './authUtils';
 import { logFirestoreRead, logFirestoreWrite } from './firestoreLogger';
-
-// In-memory cache for availability checks to prevent duplicate reads while typing
-const availabilityCache = new Map<string, { available: boolean; error?: string; timestamp: number }>();
-const AVAILABILITY_TTL = 45 * 1000; // 45 seconds
-
-// In-memory cache for public profiles
-const publicProfileCache = new Map<string, { profile: PublicUserProfile; timestamp: number }>();
-const PUBLIC_PROFILE_TTL = 3 * 60 * 1000; // 3 minutes
 
 export const RESERVED_USERNAMES = new Set([
   'admin',
@@ -111,7 +103,7 @@ export function validateUsernameSyntax(input: string): UsernameValidationResult 
 }
 
 /**
- * Check whether a username is available in Firestore (with in-memory TTL caching)
+ * Check whether a username is available in Firestore
  */
 export async function checkUsernameAvailability(username: string, currentUid?: string): Promise<{ available: boolean; error?: string }> {
   const validation = validateUsernameSyntax(username);
@@ -119,37 +111,16 @@ export async function checkUsernameAvailability(username: string, currentUid?: s
     return { available: false, error: validation.error };
   }
 
-  // Check in-memory cache first
-  const cacheKey = `${validation.normalized}_${currentUid || 'anon'}`;
-  const cached = availabilityCache.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < AVAILABILITY_TTL) {
-    return { available: cached.available, error: cached.error };
-  }
-
   try {
     const docRef = doc(db, 'usernames', validation.normalized);
     logFirestoreRead('usernameService:checkAvailability', `usernames/${validation.normalized}`);
-    const snap = await getDoc(docRef);
-
-    if (!snap.exists()) {
-      availabilityCache.set(cacheKey, { available: true, timestamp: Date.now() });
-      return { available: true };
-    }
-
-    const data = snap.data();
-    // If the current user already owns this username, it's available to them
-    if (currentUid && data?.uid === currentUid) {
-      availabilityCache.set(cacheKey, { available: true, timestamp: Date.now() });
-      return { available: true };
-    }
-
-    const res = { available: false, error: 'That username is already taken.' };
-    availabilityCache.set(cacheKey, { ...res, timestamp: Date.now() });
-    return res;
+    const snap = await getDocFromServer(docRef);
+    return !snap.exists() || (currentUid && snap.data().uid === currentUid)
+      ? { available: true }
+      : { available: false, error: 'That username is already taken.' };
   } catch (err: any) {
     console.warn('Error checking username availability:', err);
-    // In guest mode or network failure, allow syntax pass
-    return { available: true };
+    return { available: false, error: 'Cannot verify this username. Check your connection and retry.' };
   }
 }
 
@@ -169,14 +140,8 @@ export async function claimUsername(
 
   const cleanOriginal = rawUsername.trim();
   const normalized = validation.normalized;
-  const oldNormalized = oldRawUsername ? normalizeUsername(oldRawUsername) : null;
-
   if (!isCloudSyncableUser(userId)) {
-    // Guest mode: Save locally in localStorage
-    try {
-      localStorage.setItem('streak_guest_username', cleanOriginal);
-    } catch {}
-    return { success: true, username: cleanOriginal, normalized };
+    return { success: false, username: cleanOriginal, normalized, error: 'Sign in to claim a username.' };
   }
 
   try {
@@ -185,6 +150,9 @@ export async function claimUsername(
 
     logFirestoreWrite('usernameService:claimUsername', `usernames/${normalized}`, 'set');
     await runTransaction(db, async (transaction) => {
+      const profile = (await transaction.get(userDocRef)).data();
+      const previous = profile?.userNameNormalized || profile?.userName || oldRawUsername || '';
+      const oldNormalized = typeof previous === 'string' ? normalizeUsername(previous) : '';
       const usernameDoc = await transaction.get(newUsernameRef);
 
       if (usernameDoc.exists()) {
@@ -195,9 +163,10 @@ export async function claimUsername(
       }
 
       // If user previously owned another username, release it
-      if (oldNormalized && oldNormalized !== normalized) {
+      if (/^[a-z0-9_]{3,20}$/.test(oldNormalized) && oldNormalized !== normalized) {
         const oldRef = doc(db, 'usernames', oldNormalized);
-        transaction.delete(oldRef);
+        const old = await transaction.get(oldRef);
+        if (old.data()?.uid === userId) transaction.delete(oldRef);
       }
 
       // Claim new username
@@ -213,6 +182,7 @@ export async function claimUsername(
       transaction.set(
         userDocRef,
         {
+          name: profile?.name || 'Explorer',
           userName: cleanOriginal,
           userNameNormalized: normalized,
           updatedAt: serverTimestamp(),
@@ -221,8 +191,6 @@ export async function claimUsername(
       );
     });
 
-    // Invalidate local availability cache
-    availabilityCache.clear();
 
     return {
       success: true,
@@ -240,73 +208,33 @@ export async function claimUsername(
   }
 }
 
-/**
- * Search public profiles by username (prefix matching)
- */
+// Public discovery never needs access to private account documents.
+function publicHandle(data: Record<string, string>): PublicUserProfile {
+  return { uid: data.uid, username: data.username, normalizedUsername: data.normalized, displayName: data.username };
+}
+
 export async function searchUsersByUsername(queryStr: string, currentUid?: string): Promise<PublicUserProfile[]> {
   const normQuery = normalizeUsername(queryStr);
   if (!normQuery || normQuery.length < 2) return [];
 
-  try {
-    const usernamesColl = collection(db, 'usernames');
-    // Prefix search in Firestore using range query
-    const q = query(
-      usernamesColl,
-      where('normalized', '>=', normQuery),
-      where('normalized', '<=', normQuery + '\uf8ff'),
-      limit(6)
-    );
+  const usernamesColl = collection(db, 'usernames');
+  // Prefix search in Firestore using range query
+  const q = query(
+    usernamesColl,
+    where('normalized', '>=', normQuery),
+    where('normalized', '<=', normQuery + '\uf8ff'),
+    limit(6)
+  );
 
-    logFirestoreRead('usernameService:searchUsers', `usernames (prefix: ${normQuery})`);
-    const snapshot = await getDocs(q);
-    const results: PublicUserProfile[] = [];
+  logFirestoreRead('usernameService:searchUsers', `usernames (prefix: ${normQuery})`);
+  const snapshot = await getDocs(q);
+  const results: PublicUserProfile[] = [];
 
-    for (const d of snapshot.docs) {
-      const data = d.data();
-      if (currentUid && data.uid === currentUid) continue;
-
-      // Check public profile cache first
-      const cached = publicProfileCache.get(data.uid);
-      if (cached && Date.now() - cached.timestamp < PUBLIC_PROFILE_TTL) {
-        results.push(cached.profile);
-        continue;
-      }
-
-      // Fetch public profile data from user doc
-      try {
-        logFirestoreRead('usernameService:searchUserProfile', `users/${data.uid}`);
-        const uSnap = await getDoc(doc(db, 'users', data.uid));
-        const uData = uSnap.data() || {};
-
-        const pub: PublicUserProfile = {
-          uid: data.uid,
-          username: data.username || d.id,
-          normalizedUsername: data.normalized || d.id,
-          displayName: uData.displayName || uData.name || data.username,
-          avatarUrl: uData.avatarUrl || '',
-          streak: uData.streak || 0,
-          lifetimeXP: uData.lifetimeXP || 0,
-          level: uData.level || 1,
-          momentum: uData.momentum || 0,
-          updatedAt: uData.updatedAt?.toDate ? uData.updatedAt.toDate().toISOString() : undefined,
-        };
-        publicProfileCache.set(data.uid, { profile: pub, timestamp: Date.now() });
-        results.push(pub);
-      } catch {
-        results.push({
-          uid: data.uid,
-          username: data.username || d.id,
-          normalizedUsername: data.normalized || d.id,
-          displayName: data.username,
-        });
-      }
-    }
-
-    return results;
-  } catch (err) {
-    console.warn('Search users by username failed:', err);
-    return [];
+  for (const d of snapshot.docs) {
+    const data = d.data();
+    if (data.uid !== currentUid) results.push(publicHandle(data));
   }
+  return results;
 }
 
 /**
@@ -316,146 +244,22 @@ export async function getPublicProfileByUsername(username: string): Promise<Publ
   const normalized = normalizeUsername(username);
   if (!normalized) return null;
 
-  // Check cache
-  const cached = publicProfileCache.get(normalized);
-  if (cached && Date.now() - cached.timestamp < PUBLIC_PROFILE_TTL) {
-    return cached.profile;
-  }
-
+  if (!validateUsernameSyntax(normalized).isValid) return null;
   try {
     const uRef = doc(db, 'usernames', normalized);
     logFirestoreRead('usernameService:getPublicProfile', `usernames/${normalized}`);
     const uSnap = await getDoc(uRef);
     if (!uSnap.exists()) return null;
 
-    const data = uSnap.data();
-    const userDocRef = doc(db, 'users', data.uid);
-    logFirestoreRead('usernameService:getPublicProfileUser', `users/${data.uid}`);
-    const userSnap = await getDoc(userDocRef);
-    const userData = userSnap.data() || {};
-
-    const pubProfile: PublicUserProfile = {
-      uid: data.uid,
-      username: data.username || normalized,
-      normalizedUsername: normalized,
-      displayName: userData.displayName || userData.name || data.username,
-      avatarUrl: userData.avatarUrl || '',
-      streak: userData.streak || 0,
-      lifetimeXP: userData.lifetimeXP || 0,
-      level: userData.level || 1,
-      momentum: userData.momentum || 0,
-    };
-
-    publicProfileCache.set(normalized, { profile: pubProfile, timestamp: Date.now() });
-    publicProfileCache.set(data.uid, { profile: pubProfile, timestamp: Date.now() });
-    return pubProfile;
+    return publicHandle(uSnap.data());
   } catch (err) {
     console.warn('Error fetching public profile by username:', err);
     return null;
   }
 }
 
-/**
- * Search users by display name (case-insensitive prefix search)
- */
-export async function searchUsersByName(queryStr: string): Promise<PublicUserProfile[]> {
-  const trimmed = queryStr.trim();
-  if (!trimmed || trimmed.length < 2) return [];
-
-  try {
-    const usersColl = collection(db, 'users');
-    const resultsMap = new Map<string, PublicUserProfile>();
-
-    // Capitalize first letter of each word to match common display names
-    const termCapitalized = trimmed.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-    
-    const queries = [
-      query(
-        usersColl,
-        where('displayName', '>=', termCapitalized),
-        where('displayName', '<=', termCapitalized + '\uf8ff'),
-        limit(10)
-      )
-    ];
-
-    if (termCapitalized !== trimmed) {
-      queries.push(
-        query(
-          usersColl,
-          where('displayName', '>=', trimmed),
-          where('displayName', '<=', trimmed + '\uf8ff'),
-          limit(10)
-        )
-      );
-    }
-
-    logFirestoreRead('usernameService:searchUsersByName', `users (prefix searches)`);
-    for (const q of queries) {
-      const snap = await getDocs(q);
-      for (const d of snap.docs) {
-        const uData = d.data();
-        if (!uData.userName) continue; // must have a username
-
-        const pub: PublicUserProfile = {
-          uid: d.id,
-          username: uData.userName,
-          normalizedUsername: (uData.userName || '').toLowerCase(),
-          displayName: uData.displayName || uData.name || uData.userName,
-          avatarUrl: uData.avatarUrl || '',
-          streak: uData.streak || 0,
-          lifetimeXP: uData.lifetimeXP || 0,
-          level: uData.level || 1,
-          momentum: uData.momentum || 0,
-        };
-        resultsMap.set(d.id, pub);
-      }
-    }
-
-    return Array.from(resultsMap.values());
-  } catch (err) {
-    console.warn('Search users by name failed:', err);
-    return [];
-  }
-}
-
-/**
- * Unified search helper that queries by username and display name with deduplication
- */
 export async function searchPeople(queryStr: string, currentUid?: string): Promise<PublicUserProfile[]> {
-  const trimmed = queryStr.trim();
-  if (!trimmed || trimmed.length < 2) return [];
-
-  const resultsMap = new Map<string, PublicUserProfile>();
-  const isUsernameQuery = trimmed.startsWith('@') || !trimmed.includes(' ');
-  const cleanUsernameQuery = trimmed.replace(/^@/, '').trim();
-
-  // 1. If it looks like a username, do an exact lookup first (highly efficient O(1))
-  if (isUsernameQuery && cleanUsernameQuery.length >= 3) {
-    const exactProfile = await getPublicProfileByUsername(cleanUsernameQuery);
-    if (exactProfile) {
-      if (!currentUid || exactProfile.uid !== currentUid) {
-        resultsMap.set(exactProfile.uid, exactProfile);
-      }
-    }
-  }
-
-  // 2. Also search by username prefix
-  if (isUsernameQuery) {
-    const prefixResults = await searchUsersByUsername(cleanUsernameQuery, currentUid);
-    for (const p of prefixResults) {
-      if (!currentUid || p.uid !== currentUid) {
-        resultsMap.set(p.uid, p);
-      }
-    }
-  }
-
-  // 3. Search by name prefix
-  const nameResults = await searchUsersByName(trimmed);
-  for (const n of nameResults) {
-    if (!currentUid || n.uid !== currentUid) {
-      resultsMap.set(n.uid, n);
-    }
-  }
-
-  return Array.from(resultsMap.values());
+  const handle = normalizeUsername(queryStr).replace(/^@/, '');
+  if (!/^[a-z0-9_]{2,20}$/.test(handle)) return [];
+  return searchUsersByUsername(handle, currentUid);
 }

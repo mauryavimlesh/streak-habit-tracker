@@ -16,7 +16,7 @@ import {
 import { trackTaskCreated, trackTaskCompleted } from './analyticsService';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
 import { getTodayDateKey, diffDays } from './dateUtils';
-import { isCloudSyncableUser } from './authUtils';
+import { isCloudSyncableUser, isGuestRecord } from './authUtils';
 import { logFirestoreRead, logFirestoreWrite } from './firestoreLogger';
 
 export interface TaskItem {
@@ -812,7 +812,7 @@ export const syncLocalTasksToCloud = async (userId: string) => {
   const localTasks = deduplicateTasks(readLocalTasks());
   let syncCount = 0;
   for (const task of localTasks) {
-    if (!task.userId || task.userId === 'local' || task.userId !== userId) {
+    if (isGuestRecord(task.userId)) {
       task.userId = userId;
       const targetDocId = task.id.startsWith('task-seed-')
         ? 'task_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6)

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -43,8 +44,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   );
 
   // Profile fields state
-  const initialDisplayName = profile?.displayName || profile?.name || 'Vimlesh';
-  const initialUsername = (profile?.userName || profile?.name || 'vimlesh').replace(/\s+/g, '_').toLowerCase();
+  const initialDisplayName = profile?.displayName || profile?.name || 'Explorer';
+  const initialUsername = (profile?.userName || '').replace(/\s+/g, '_').toLowerCase();
 
   const [displayName, setDisplayName] = useState(initialDisplayName);
   const [username, setUsername] = useState(initialUsername);
@@ -69,8 +70,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      const dName = profile?.displayName || profile?.name || 'Vimlesh';
-      const uName = (profile?.userName || profile?.name || 'vimlesh').replace(/\s+/g, '_').toLowerCase();
+      const dName = profile?.displayName || profile?.name || 'Explorer';
+      const uName = (profile?.userName || '').replace(/\s+/g, '_').toLowerCase();
       setDisplayName(dName);
       setUsername(uName);
       setUsernameCheck({ checking: false, available: true });
@@ -79,11 +80,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       setShowRemoveConfirm(false);
       setStatusMessage(null);
     }
-  }, [isOpen, profile]);
+  }, [isOpen, profile?.name, profile?.displayName, profile?.userName, profile?.avatarUrl]);
 
   // Debounced username availability validation
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isGuest) return;
     const clean = username.trim().toLowerCase();
     if (!clean) {
       setUsernameCheck({ checking: false, available: false, error: 'Username cannot be empty.' });
@@ -104,8 +105,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     }
 
     setUsernameCheck({ checking: true, available: null });
+    let active = true;
     const timer = setTimeout(async () => {
       const result = await checkUsernameAvailability(clean, user?.uid);
+      if (!active) return;
       setUsernameCheck({
         checking: false,
         available: result.available,
@@ -113,7 +116,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       });
     }, 500);
 
-    return () => clearTimeout(timer);
+    return () => { active = false; clearTimeout(timer); };
   }, [username, isOpen, profile, user]);
 
   // Handle Photo selection from File Input
@@ -191,7 +194,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       return;
     }
 
-    if (usernameCheck.available === false) {
+    if (usernameCheck.available !== true) {
       setStatusMessage({ type: 'error', text: usernameCheck.error || 'Username is not available.' });
       triggerHaptic('warning');
       return;
@@ -230,10 +233,24 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [isOpen]);
+
   if (!isOpen) return null;
+  // Render outside the animated page so the fixed bottom nav cannot
+  // cover the sheet's controls or capture taps on Save Changes.
+  const renderSheet = (content: React.ReactNode) => createPortal(
+    <div className="relative z-[100]" role="dialog" aria-modal="true" aria-label="Edit profile">
+      {content}
+    </div>, document.body
+  );
 
   if (isGuest) {
-    return (
+    return renderSheet(
       <AnimatePresence>
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md">
           <motion.div
@@ -291,7 +308,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     );
   }
 
-  return (
+  return renderSheet(
     <>
       <AnimatePresence>
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md">
@@ -515,7 +532,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     maxLength={40}
-                    placeholder="e.g. Vimlesh Patel"
+                    placeholder="Your display name"
                     className="w-full px-4 py-3 bg-background border border-[#232834] focus:border-accent-primary rounded-2xl text-white text-sm focus:outline-none transition-colors"
                   />
                   <span className="absolute right-3.5 top-3.5 text-[11px] text-[#7d8495]">
@@ -641,7 +658,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
           <button
             type="button"
             onClick={handleSaveAll}
-            disabled={isSaving}
+            disabled={isSaving || usernameCheck.available !== true}
             className="flex-1 py-3 px-4 rounded-2xl bg-accent-primary hover:bg-[#9eff38] active:scale-95 text-black font-semibold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(140,238,40,0.25)]"
           >
             {isSaving ? (
