@@ -467,37 +467,146 @@ service cloud.firestore {
     }
 
     // Friends
-    match /friends/{friendshipId} {
-      allow get: if request.auth != null && (resource == null || isOwner(resource.data.userId) || isOwner(resource.data.friendUid));
-      allow list: if request.auth != null && isOwner(resource.data.userId);
-      allow create: if request.auth != null 
-        && isOwner(incoming().userId)
-        && isValidFriend(incoming());
-      allow update: if request.auth != null
-        && isOwner(existing().userId)
-        && isOwner(incoming().userId)
-        && isValidFriend(incoming());
-      allow delete: if request.auth != null
-        && (isOwner(existing().userId) || isOwner(existing().friendUid));
+    function member() {
+      return request.auth != null && registered(request.auth.uid);
     }
-
-    // Friend Requests
-    match /friend_requests/{requestId} {
-      allow get: if request.auth != null && (resource == null || isOwner(resource.data.senderUid) || isOwner(resource.data.receiverUid));
-      allow list: if request.auth != null && (resource.data.senderUid == request.auth.uid || resource.data.receiverUid == request.auth.uid);
-      allow create: if request.auth != null
-        && isOwner(incoming().senderUid)
-        && isValidFriendRequest(incoming());
-      allow update: if request.auth != null
-        && isValidFriendRequest(incoming())
-        && (
-          // Case 1: Receiver accepts or rejects
-          (isOwner(existing().receiverUid) && incoming().status.matches('^(accepted|rejected)$') && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
-          ||
-          // Case 2: Sender cancels request
-          (isOwner(existing().senderUid) && incoming().status == 'cancelled' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
-        );
-      allow delete: if request.auth != null && isOwner(existing().senderUid);
+    function ownsName(id, handle) {
+      return validHandle(handle) && get(/databases/$(database)/documents/usernames/$(handle)).data.uid == id;
+    }
+    function blocked(a,b) {
+      return exists(/databases/$(database)/documents/users/$(a)/blocked/$(b));
+    }
+    match /friends/{friendshipId} {
+      function accepted(d) {
+        let path = /databases/$(database)/documents/friend_requests/$(d.requestId);
+        let r = getAfter(path).data;
+        return get(path).data.status == 'pending' && r.status == 'accepted'
+          && r.receiverUid == request.auth.uid && d.status == 'accepted'
+          && friendshipId == 'fr_' + d.userId + '_' + d.friendUid
+          && ((d.userId == r.senderUid && d.friendUid == r.receiverUid)
+            || (d.userId == r.receiverUid && d.friendUid == r.senderUid))
+          && ownsName(d.friendUid, d.friendUsername);
+      }
+      allow get: if member() && (resource == null || isOwner(existing().userId) || isOwner(existing().friendUid));
+      allow list: if member() && isOwner(existing().userId);
+      allow create, update: if member() && isValidFriend(incoming()) && accepted(incoming());
+      allow delete: if member() && (isOwner(existing().userId) || isOwner(existing().friendUid));
+    }
+    match /friend_requests/{id} {
+      allow get: if member() && (resource == null || isOwner(existing().senderUid) || isOwner(existing().receiverUid));
+      allow list: if member() && (isOwner(existing().senderUid) || isOwner(existing().receiverUid));
+      allow create: if member() && isOwner(incoming().senderUid) && isValidFriendRequest(incoming())
+        && incoming().id == id && id == 'freq_' + incoming().senderUid + '_' + incoming().receiverUid
+        && incoming().status == 'pending' && incoming().senderUid != incoming().receiverUid
+        && ownsName(incoming().senderUid,incoming().senderUsername)
+        && ownsName(incoming().receiverUid,incoming().receiverUsername)
+        && !blocked(incoming().receiverUid,incoming().senderUid);
+      allow update: if member() && existing().status == 'pending' && isOwner(existing().receiverUid)
+        && incoming().status in ['accepted','rejected']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status','updatedAt']);
+      allow delete: if member() && isOwner(existing().senderUid);
+    }
+    match /studySignals/{id} {
+      function permitted(d) {
+        let key = 'fr_' + d.by + '_' + d.to;
+        let reverse = 'fr_' + d.to + '_' + d.by;
+        return isOwner(d.by) && id == key && d.at == request.time
+          && d.keys().hasOnly(['by','to','at','handle','kind','room'])
+          && d.kind in ['Cheering you on','Ready to study?','Daily check-in','Study invite']
+          && (d.room == '' || (d.room.matches('[a-zA-Z0-9]{20}')
+            && exists(/databases/$(database)/documents/studyRooms/$(d.room)/people/$(d.by))))
+          && ownsName(d.by,d.handle) && !blocked(d.to,d.by)
+          && exists(/databases/$(database)/documents/friends/$(key))
+          && exists(/databases/$(database)/documents/friends/$(reverse));
+      }
+      allow read: if member() && (isOwner(existing().to) || isOwner(existing().by));
+      allow create: if member() && permitted(incoming());
+      allow update: if member() && permitted(incoming()) && existing().by == incoming().by
+        && request.time >= existing().at + duration.value(30,'s');
+      allow delete: if member() && (isOwner(existing().to) || isOwner(existing().by));
+    }
+    match /studyReports/{id} {
+      allow create: if member() && isOwner(incoming().by) && incoming().at == request.time
+        && incoming().target is string && incoming().target.size() <= 128
+        && incoming().reason is string && incoming().reason.size() <= 300;
+    }
+    // One active clock per account. Counters may only advance once per stop,
+    // by at most the elapsed whole minutes and the chosen session length.
+    function dayIndex(t) { return int(t.toMillis() / 86400000); }
+    function weekIndex(t) { return int((dayIndex(t) + 3) / 7); }
+    function validStop(a,b) {
+      let delta = b.total - a.total;
+      let t = a.ended == null ? request.time : a.ended;
+      return a.started is timestamp && b.started == null && b.ended == request.time
+        && b.diff(a).affectedKeys().hasOnly(['started','ended','total','daily','weekly','monthly'])
+        && delta is int && delta >= 0 && delta <= a.minutes
+        && request.time >= a.started + duration.value(delta, 'm')
+        && b.daily == (dayIndex(t) == dayIndex(request.time) ? a.daily : 0) + delta
+        && b.weekly == (weekIndex(t) == weekIndex(request.time) ? a.weekly : 0) + delta
+        && b.monthly == (t.year() == request.time.year() && t.month() == request.time.month() ? a.monthly : 0) + delta;
+    }
+    match /focusClocks/{uid} {
+      function startOK(d) {
+        return d.started == request.time && d.minutes is int && d.minutes >= 1 && d.minutes <= 120
+          && d.room is string && d.room.size() <= 20 && d.subject is string && d.subject.size() <= 60;
+      }
+      allow get: if registered(uid);
+      allow create: if registered(uid) && startOK(incoming()) && incoming().total == 0
+        && incoming().daily == 0 && incoming().weekly == 0 && incoming().monthly == 0 && incoming().ended == null;
+      allow update: if registered(uid) && (
+        (existing().started == null && startOK(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['started','minutes','subject','room']))
+        || validStop(existing(),incoming()));
+    }
+    match /focusScores/{uid} {
+      function matchesClock(d) {
+        let path = /databases/$(database)/documents/focusClocks/$(uid);
+        let c = exists(path) ? get(path).data : {'total':0,'daily':0,'weekly':0,'monthly':0,'ended':null};
+        return d.keys().hasOnly(['handle','xp','total','daily','weekly','monthly','ended','india','group'])
+          && d.get('india',false) is bool && d.get('group','') is string && d.get('group','').size() <= 24
+          && d.total == c.total && d.daily == c.daily && d.weekly == c.weekly && d.monthly == c.monthly && d.ended == c.ended
+          && d.xp is int && d.xp >= 0 && d.xp == getAfter(/databases/$(database)/documents/users/$(uid)).data.get('lifetimeXP',0);
+      }
+      allow read: if member();
+      allow create, update: if registered(uid) && ownsName(uid,incoming().handle) && matchesClock(incoming());
+      allow delete: if registered(uid);
+    }
+    match /studyRooms/{room} {
+      function validRoom(d) {
+        return d.keys().hasOnly(['host','handle','title','minutes','goal','video','open','created','started','closed'])
+          && isOwner(d.host) && ownsName(d.host,d.handle) && d.title is string && d.title.size() > 0 && d.title.size() <= 48
+          && d.minutes is int && d.minutes >= 1 && d.minutes <= 120 && d.goal is int && d.goal >= 1 && d.goal <= 10080
+          && d.video is string && (d.video == '' || d.video.matches('[A-Za-z0-9_-]{11}'))
+          && d.open is bool && d.created == request.time && d.started == null && d.closed == false;
+      }
+      allow get: if member();
+      allow list: if member() && existing().open == true;
+      allow create: if member() && room.matches('[a-zA-Z0-9]{20}') && validRoom(incoming());
+      allow update: if member() && isOwner(existing().host) && !existing().closed
+        && ((incoming().diff(existing()).affectedKeys().hasOnly(['started']) && incoming().started == request.time
+          && (existing().started == null || request.time >= existing().started + duration.value(existing().minutes,'m')))
+          || (incoming().diff(existing()).affectedKeys().hasOnly(['closed','open']) && incoming().closed == true && incoming().open == false));
+      match /people/{uid} {
+        function validPerson(d) {
+          return d.keys().hasOnly(['handle','seen','reaction','status','minutes'])
+            && ownsName(uid,d.handle) && d.seen == request.time && d.reaction in ['','👏','🔥','☕','👋']
+            && d.status in ['Ready','Focusing','Break']
+            && getAfter(/databases/$(database)/documents/studyRooms/$(room)).data.closed == false;
+        }
+        function gained(d) {
+          let path = /databases/$(database)/documents/focusClocks/$(uid);
+          let a = get(path).data;
+          let b = getAfter(path).data;
+          return a.room == room && a.started is timestamp && b.started == null
+            && d.minutes == existing().minutes + (b.total - a.total);
+        }
+        allow read: if member() && exists(/databases/$(database)/documents/studyRooms/$(room)/people/$(request.auth.uid));
+        allow get: if registered(uid);
+        allow create: if registered(uid) && validPerson(incoming()) && incoming().minutes == 0;
+        allow update: if registered(uid) && validPerson(incoming()) &&
+          (incoming().minutes == existing().minutes || gained(incoming()));
+        allow delete: if registered(uid);
+      }
     }
 
     // Referrals
@@ -527,3 +636,4 @@ service cloud.firestore {
     }
   }
 }
+

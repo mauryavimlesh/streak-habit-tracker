@@ -1,6 +1,6 @@
 import React, { Suspense, useCallback, memo } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router';
-import { Home, Calendar as CalendarIcon, LayoutGrid } from 'lucide-react';
+import { Home, Calendar as CalendarIcon, CircleUserRound, Timer, Users } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { RouteSkeleton } from '../RouteSkeleton';
 
@@ -54,7 +54,7 @@ const NavItem = memo(function NavItem({ to, Icon, label, end }: NavItemProps) {
       onClick={handleTap}
       className={({ isActive }) =>
         cn(
-          "relative flex flex-col items-center justify-center min-w-[64px] flex-1 h-full py-1 transition-all duration-150 active:scale-95 cursor-pointer touch-manipulation select-none",
+          "relative flex flex-col items-center justify-center min-w-0 flex-1 h-full py-1 transition-all duration-150 active:scale-95 cursor-pointer touch-manipulation select-none",
           isActive ? "text-accent-primary" : "text-text-muted hover:text-text-secondary"
         )
       }
@@ -64,7 +64,7 @@ const NavItem = memo(function NavItem({ to, Icon, label, end }: NavItemProps) {
           <div
             className={cn(
               "w-12 h-8 rounded-xl flex items-center justify-center transition-all duration-200",
-              isActive ? "bg-accent-primary/15 text-accent-primary shadow-[0_0_12px_rgba(140,238,40,0.15)]" : "bg-transparent text-text-muted"
+              to === "/focus" ? "bg-accent-primary text-black shadow-lg" : isActive ? "bg-accent-primary/15 text-accent-primary shadow-[0_0_12px_rgba(140,238,40,0.15)]" : "bg-transparent text-text-muted"
             )}
           >
             <Icon className="w-5 h-5" />
@@ -93,8 +93,10 @@ const BottomNav = memo(function BottomNav() {
     >
       <div className="bg-surface/90 backdrop-blur-2xl border-t border-border min-h-[64px] pb-[max(env(safe-area-inset-bottom,0px),8px)] pt-1 px-4 sm:px-8 flex items-center justify-around overflow-x-auto no-scrollbar bottom-nav-inner max-w-lg mx-auto sm:max-w-none">
         <NavItem to="/" end Icon={Home} label="Home" />
-        <NavItem to="/calendar" Icon={CalendarIcon} label="Calendar" />
-        <NavItem to="/more" Icon={LayoutGrid} label="More" />
+        <NavItem to="/calendar" Icon={CalendarIcon} label="Planner" />
+        <NavItem to="/focus" Icon={Timer} label="Focus" />
+        <NavItem to="/social" Icon={Users} label="Social" />
+        <NavItem to="/more" Icon={CircleUserRound} label="Profile" />
       </div>
     </nav>
   );
@@ -115,3 +117,4 @@ export default function MainLayout() {
     </div>
   );
 }
+

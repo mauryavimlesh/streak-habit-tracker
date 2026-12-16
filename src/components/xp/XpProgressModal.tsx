@@ -19,7 +19,6 @@ import {
 import { calculateLevel, LevelInfo, getStoredXPEvents, XPEvent } from '../../lib/xpService';
 import { getTodayDateKey, addDays } from '../../lib/dateUtils';
 import { triggerHaptic } from '../../lib/haptics';
-import { getLocalFriends } from '../../lib/socialService';
 
 interface XpProgressModalProps {
   isOpen: boolean;
@@ -162,26 +161,6 @@ export default function XpProgressModal({
   // Filter: Only show categories that actually exist or have XP > 0 (as instructed in rule 11)
   const activeCategories = categories.filter((c) => c.xp > 0);
   const displayCategories = activeCategories.length > 0 ? activeCategories : categories.slice(0, 3);
-
-  // Friends comparison
-  const friends = getLocalFriends();
-  const mockLeaderboard = [
-    { name: 'Aarav', username: 'aarav23', xp: 1840, level: 5 },
-    { name: 'Riya', username: 'riya_fit', xp: 1420, level: 4 },
-    { name: 'Aman', username: 'aman_dev', xp: 950, level: 3 },
-  ];
-  const displayLeaderboard = [
-    { name: 'You', username: 'you', xp: lifetimeXP, level: levelInfo.level, isUser: true },
-    ...(friends.length > 0
-      ? friends.map((f, i) => ({
-          name: f.friendDisplayName || f.friendUsername,
-          username: f.friendUsername,
-          xp: 1200 - i * 250,
-          level: Math.max(1, 4 - i),
-          isUser: false,
-        }))
-      : mockLeaderboard.map((m) => ({ ...m, isUser: false }))),
-  ].sort((a, b) => b.xp - a.xp);
 
   return (
     <AnimatePresence>
@@ -394,48 +373,9 @@ export default function XpProgressModal({
                   </button>
                 </div>
               ) : (
-                <div className="space-y-2">
-                  <p className="text-[11px] text-[#8c94a8] px-1">
-                    Progress leaderboard among your circle:
-                  </p>
-                  {displayLeaderboard.map((u, i) => (
-                    <div
-                      key={u.username}
-                      className={`flex items-center justify-between p-3 rounded-2xl border transition-all ${
-                        u.isUser
-                          ? 'bg-cyan-500/10 border-cyan-500/30'
-                          : 'bg-white/[0.02] border-white/5'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="w-5 text-center font-black text-xs text-[#7d8495]">
-                          #{i + 1}
-                        </span>
-                        <div className="w-8 h-8 rounded-full bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center font-bold text-xs text-cyan-300">
-                          {u.name.charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                            <span>{u.name}</span>
-                            {u.isUser && (
-                              <span className="px-1.5 py-0.2 rounded bg-cyan-400 text-black text-[9px] font-black uppercase">
-                                You
-                              </span>
-                            )}
-                          </p>
-                          <p className="text-[10px] text-[#7d8495]">@{u.username}</p>
-                        </div>
-                      </div>
-
-                      <div className="text-right">
-                        <span className="text-xs font-black text-white font-mono">
-                          {u.xp.toLocaleString()} XP
-                        </span>
-                        <p className="text-[9px] text-purple-400 font-semibold">Lv.{u.level}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <a href="/social?tab=rankings&scope=friends" className="block rounded-2xl bg-accent-primary p-4 text-center font-bold text-black">
+                  View friends’ shared XP →
+                </a>
               )}
             </div>
           )}
@@ -444,3 +384,4 @@ export default function XpProgressModal({
     </AnimatePresence>
   );
 }
+

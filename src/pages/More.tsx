@@ -53,7 +53,7 @@ export default function More() {
   const [currentStreak, setCurrentStreak] = useState(0);
 
   useEffect(() => {
-    const f = getLocalFriends();
+    const f = getLocalFriends().filter(f => f.userId === user?.uid);
     const habits = readLocalHabits();
     const logs = readLocalLogs();
     const shared = habits.filter((h) => h.isShared || h.visibility === 'shared');
@@ -358,3 +358,4 @@ export default function More() {
     </div>
   );
 }
+

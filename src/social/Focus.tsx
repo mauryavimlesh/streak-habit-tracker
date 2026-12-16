@@ -1,0 +1,553 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { deleteDoc, updateDoc, where, limit } from 'firebase/firestore';
+import { ArrowUpRight, Headphones, Play, Plus, Share2, Youtube } from 'lucide-react';
+import { codeValid, duration, displayTime, MIN, videoId } from './core';
+import { Identity, createRoom, finish, join, person, roomRef, stamp, start } from './cloud';
+import { Drawer, Share, Row, Run, useRecord, useRows, useTime, Avatar } from './ui';
+
+export type Props = {
+  key?: string;
+  friends?: Row[];
+  signal?: (uid: string, kind: string, id: string) => Promise<void>;
+  me: Identity;
+  run: Run;
+  fail: (e: any) => void;
+  clock?: Row | null;
+};
+export function RoomList({ me, run, fail, challenge = false }: Props & { challenge?: boolean }) {
+  const [create, set] = useState(challenge);
+  const [title, name] = useState('');
+  const [minutes, length] = useState(25);
+  const [goal, target] = useState(challenge ? 300 : 60);
+  const [open, change] = useState(false);
+  const [raw, link] = useState('');
+  const [code, edit] = useState('');
+  const nav = useNavigate();
+  const rooms = useRows(create ? '' : 'studyRooms', fail, where('open', '==', true), limit(40));
+  const recent = localStorage.getItem('room:' + me.uid);
+  const go = (id: string) => nav('/social?room=' + id);
+  const video = videoId(raw);
+  if (create)
+    return (
+      <form
+        className="panel"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(async () => {
+            if (!title.trim() || video === null) throw Error('Check your room name and video link.');
+            const id = await createRoom(me, title.trim(), minutes, video, open, goal);
+            localStorage.setItem('room:' + me.uid, id);
+            go(id);
+          });
+        }}
+      >
+        <h2>{challenge ? 'Start a focus battle' : 'Create a study room'}</h2>
+        <label>
+          Room name
+          <input
+            required
+            maxLength={48}
+            placeholder="JEE evening revision"
+            value={title}
+            onChange={(e) => name(e.target.value)}
+          />
+        </label>
+        <div className="line">
+          <label>
+            Round · min
+            <input
+              type="number"
+              min={1}
+              max={120}
+              required
+              value={minutes || ''}
+              onChange={(e) => length(+e.target.value)}
+            />
+          </label>
+          <label>
+            Race goal · min
+            <input
+              type="number"
+              min={1}
+              max={10080}
+              required
+              value={goal || ''}
+              onChange={(e) => target(+e.target.value)}
+            />
+          </label>
+        </div>
+        <label>
+          YouTube live or video · optional
+          <input
+            type="url"
+            placeholder="https://youtube.com/live/…"
+            value={raw}
+            onChange={(e) => link(e.target.value)}
+          />
+        </label>
+        {video === null && <p role="alert">Paste a YouTube watch, live or short link.</p>}
+        <div className="line">
+          {['By link', 'Public'].map((v, i) => (
+            <button type="button" aria-pressed={open === !!i} key={v} onClick={() => change(!!i)}>
+              {v}
+            </button>
+          ))}
+        </div>
+        <p>
+          {open
+            ? 'Anyone signed in can find this room.'
+            : 'Anyone with the invite link or code can join.'}{' '}
+          Members see your handle, status and room minutes. Reach the goal to earn a trophy.
+        </p>
+        <div className="line">
+          <button type="button" onClick={() => set(false)}>
+            Cancel
+          </button>
+          <button className="primary" disabled={video === null}>
+            Create room
+          </button>
+        </div>
+      </form>
+    );
+  return (
+    <>
+      <button className="primary wide" onClick={() => set(true)}>
+        <Plus />
+        Create room
+      </button>
+      <form
+        className="line"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(async () => {
+            const id = code.trim().split('room=').pop()!;
+            if (!codeValid(id)) throw Error('Paste the full invite link or 20-character code.');
+            go(id);
+          });
+        }}
+      >
+        <input
+          placeholder="Room code or link"
+          aria-label="Room code or link"
+          value={code}
+          onChange={(e) => edit(e.target.value)}
+        />
+        <button>Open</button>
+      </form>
+      {recent && codeValid(recent) && (
+        <button className="wide" onClick={() => go(recent)}>
+          Last room <ArrowUpRight />
+        </button>
+      )}
+      <h2>Public rooms</h2>
+      {!rooms.length && <p>No public rooms yet. Create one or invite your study group by link.</p>}
+      {rooms.map((r) => (
+        <button className="row wide" key={r.id} onClick={() => go(r.id)}>
+          <Avatar name={r.handle} />
+          <span>
+            {r.title}
+            <small>
+              @{r.handle} · {r.minutes} min {r.video ? '· YouTube' : ''}
+            </small>
+          </span>
+          <ArrowUpRight />
+        </button>
+      ))}
+    </>
+  );
+}
+function Sound() {
+  const audio = useRef<AudioContext | null>(null);
+  const [sound, set] = useState('');
+  useEffect(
+    () => () => {
+      void audio.current?.close();
+    },
+    [],
+  );
+  function play(kind: string) {
+    void audio.current?.close();
+    audio.current = null;
+    if (!kind) {
+      set('');
+      return;
+    }
+    const ctx = new AudioContext();
+    audio.current = ctx;
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < data.length; i++) {
+      const noise = Math.random() * 2 - 1;
+      last = (last + 0.02 * noise) / 1.02;
+      data[i] =
+        kind === 'Brown noise'
+          ? last * 0.6
+          : noise * 0.04 * (1 + 0.18 * Math.sin((i * 2 * Math.PI) / data.length));
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(ctx.destination);
+    source.start();
+    set(kind);
+  }
+  return (
+    <div className="line">
+      <Headphones />
+      <select aria-label="Ambient sound" value={sound} onChange={(e) => play(e.target.value)}>
+        <option value="">Quiet library</option>
+        <option>Soft rain</option>
+        <option>Brown noise</option>
+      </select>
+    </div>
+  );
+}
+function Player({ video }: { video: string }) {
+  const [load, set] = useState(false);
+  if (!video) return null;
+  return (
+    <section className="panel">
+      {load ? (
+        <iframe
+          allow="encrypted-media; picture-in-picture; fullscreen"
+          title="Study with me"
+          referrerPolicy="strict-origin-when-cross-origin"
+          src={'https://www.youtube-nocookie.com/embed/' + video + '?playsinline=1'}
+        />
+      ) : (
+        <button onClick={() => set(true)}>
+          <Youtube />
+          Load Study With Me
+        </button>
+      )}
+      <a href={'https://www.youtube.com/watch?v=' + video} target="_blank" rel="noreferrer">
+        Open on YouTube ↗
+      </a>
+    </section>
+  );
+}
+function Ring({ ms, full }: { ms: number; full: number }) {
+  return (
+    <div
+      className="dial"
+      style={
+        { '--progress': Math.min(1, Math.max(0, 1 - ms / full)) * 360 + 'deg' } as React.CSSProperties
+      }
+    >
+      <div>
+        <small>{ms > 0 ? 'FOCUS' : 'ROUND COMPLETE'}</small>
+        <strong>{duration(ms)}</strong>
+        <span>{Math.round(full / MIN)} min session</span>
+      </div>
+    </div>
+  );
+}
+function Members({ people, goal, now }: { people: Row[]; goal: number; now: number }) {
+  const sorted = [...people].sort((a, b) => b.minutes - a.minutes);
+  return (
+    <section className="panel">
+      <h2>Room standings</h2>
+      <p>
+        {displayTime(people.reduce((s, p) => s + p.minutes, 0))} together · Goal {displayTime(goal)} each
+      </p>
+      {sorted.map((p, i) => (
+        <div className="row" key={p.id}>
+          <Avatar name={p.handle} />
+          <span>
+            @{p.handle} {p.reaction}
+            <small>{now - (p.seen?.toMillis() || 0) > 95000 ? 'Away' : p.status}</small>
+          </span>
+          <b>
+            {p.minutes >= goal ? '🏆 ' : i === 0 && p.minutes ? '★ ' : ''}
+            {displayTime(p.minutes)}
+          </b>
+        </div>
+      ))}
+    </section>
+  );
+}
+export function Session({ id = '', me, clock, run, fail, friends, signal }: Props & { id?: string }) {
+  const nav = useNavigate();
+  const now = useTime();
+  const room = useRecord(id ? 'studyRooms/' + id : '', fail);
+  const member = useRecord(id ? 'studyRooms/' + id + '/people/' + me.uid : '', fail);
+  const people = useRows(id && member ? 'studyRooms/' + id + '/people' : '', fail);
+  const here = people.filter((p) => now - (p.seen?.toMillis() || 0) < 95000);
+  const [mins, select] = useState(25);
+  const [task, edit] = useState('');
+  const [url, link] = useState('');
+  const [immersive, expand] = useState(false);
+  const [share, set] = useState(false);
+  const [earned, result] = useState<number | null>(null);
+  const [breakEnd, rest] = useState(0);
+  const [solo, setSolo] = useState(() => Number(localStorage.getItem('guest-clock') || 0));
+  const guest = !me.uid;
+  const host = room?.host === me.uid;
+  const began = room?.started?.toMillis() || 0;
+  const startAt = clock?.started?.toMillis() || 0;
+  const active = !!startAt && clock?.room === id;
+  const end = id
+    ? active
+      ? Math.min(began + room?.minutes * MIN, startAt + clock?.minutes * MIN)
+      : began + room?.minutes * MIN
+    : guest
+      ? solo
+      : startAt + clock?.minutes * MIN;
+  const live = !!began && end > now;
+  const running = guest ? !!solo : active;
+  const progress = useRef(0);
+  useEffect(() => {
+    if (!id || !member || room?.closed) return;
+    const beat = () => {
+      if (!document.hidden) updateDoc(person(id, me.uid), { seen: stamp() }).catch(fail);
+    };
+    const interval = setInterval(beat, 40000);
+    document.addEventListener('visibilitychange', beat);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', beat);
+    };
+  }, [id, !!member, room?.closed]);
+  const stop = () =>
+    run(async () => {
+      if (guest) {
+        localStorage.removeItem('guest-clock');
+        setSolo(0);
+        result(0);
+        return;
+      }
+      const n = await finish(me, startAt, end);
+      result(n);
+    });
+  useEffect(() => {
+    if (running && end && now >= end + 1200 && progress.current !== (startAt || solo)) {
+      progress.current = startAt || solo;
+      void stop();
+    }
+  }, [running, end, now, startAt, solo]);
+  if (!guest && clock === undefined) return <p>Connecting to your timer…</p>;
+  if (startAt && !active)
+    return (
+      <button onClick={() => nav(clock?.room ? '/social?room=' + clock.room : '/focus')}>
+        Return to running timer →
+      </button>
+    );
+  if (id && (!room || member === undefined))
+    return <p>{room === null ? 'Room not found. Check the code.' : 'Opening room…'}</p>;
+  if (id && room?.closed && !running) return <p>This room is closed.</p>;
+  if (id && !member && !running)
+    return (
+      <section className="panel">
+        <h2>{room?.title}</h2>
+        <p>
+          Hosted by @{room?.handle} · {room?.minutes} min rounds
+        </p>
+        <p>Joining shares your handle, presence and time in this room with members.</p>
+        <button
+          className="primary"
+          onClick={() =>
+            run(async () => {
+              await join(id, me);
+              localStorage.setItem('room:' + me.uid, id);
+            })
+          }
+        >
+          Join room
+        </button>
+      </section>
+    );
+  if (id && room?.closed && running)
+    return <button onClick={stop}>Room closed · Save elapsed time</button>;
+  const begin = () =>
+    run(async () => {
+      result(null);
+      rest(0);
+      if (guest) {
+        const until = Date.now() + mins * MIN;
+        localStorage.setItem('guest-clock', String(until));
+        localStorage.setItem('guest-length', String(mins));
+        setSolo(until);
+        return;
+      }
+      await start(
+        me,
+        id,
+        id ? room?.minutes : mins,
+        id ? room?.title : task.trim() || 'Solo focus',
+        !!id && host && !live,
+      );
+    });
+  return (
+    <>
+      {id && (
+        <header>
+          <div>
+            <small>
+              @{room?.handle} · {room?.open ? 'Public' : 'By link'}
+            </small>
+            <h2>{room?.title}</h2>
+          </div>
+          <button className="orb" aria-label="Share room" onClick={() => set(true)}>
+            <Share2 />
+          </button>
+        </header>
+      )}
+      {share && (
+        <Drawer name="Invite to room" close={() => set(false)}>
+          <p>Room code</p>
+          <code>{id}</code>
+          <Share url={location.origin + '/social?room=' + id} run={run} />
+          {friends
+            ?.filter((f) => !people.some((p) => p.id === f.friendUid))
+            .map((f) => (
+              <button
+                key={f.id}
+                onClick={() => run(() => signal!(f.friendUid, 'Study invite', id), 'Study invite sent')}
+              >
+                Invite @{f.friendUsername}
+              </button>
+            ))}
+        </Drawer>
+      )}
+      {!id && !running && (
+        <>
+          <input
+            placeholder="What are you studying?"
+            aria-label="Study subject"
+            maxLength={60}
+            value={task}
+            onChange={(e) => edit(e.target.value)}
+          />
+          <div className="line">
+            {[15, 25, 50, 90].map((n) => (
+              <button key={n} aria-pressed={mins === n} onClick={() => select(n)}>
+                {n}m
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <section className={'panel scene' + (immersive ? ' immersive' : '')}>
+        <button className="text expand" onClick={() => expand(!immersive)}>
+          {immersive ? 'Exit focus view' : 'Focus view'}
+        </button>
+        {id && (
+          <div className="presence">
+            {here.slice(0, 5).map((p) => (
+              <Avatar key={p.id} name={p.handle} />
+            ))}
+            <small>
+              {here.length} here ·{' '}
+              {people.filter((p) => p.status === 'Focusing' && here.includes(p)).length} focusing
+            </small>
+          </div>
+        )}
+        <Ring
+          ms={running || live ? end - now : (id ? room?.minutes : mins) * MIN}
+          full={
+            (id
+              ? room?.minutes
+              : guest && solo
+                ? Number(localStorage.getItem('guest-length'))
+                : active
+                  ? clock?.minutes
+                  : mins) * MIN
+          }
+        />
+        {running ? (
+          <>
+            {!id && <p>{clock?.subject || task}</p>}
+            <button onClick={stop}>{now >= end ? 'Save session' : 'Finish early'}</button>
+          </>
+        ) : id && !host && !live ? (
+          <p>Waiting for the host to start a round.</p>
+        ) : (
+          <button className="primary" onClick={begin}>
+            <Play />
+            {live ? 'Join timer' : id ? 'Start round' : 'Start focus'}
+          </button>
+        )}
+        {guest ? (
+          <p>Local timer · Sign in to earn Focus XP.</p>
+        ) : (
+          <p>
+            1 Focus XP per full minute.{' '}
+            {id ? 'Join the timer to log your time.' : 'Your subject stays private.'}
+          </p>
+        )}
+        {earned !== null && !running && (
+          <div role="status">
+            {guest ? 'Session finished' : earned + ' min saved · +' + earned + ' Focus XP'}{' '}
+            <button onClick={() => rest(Date.now() + 5 * MIN)}>
+              {breakEnd > now ? 'Break ' + duration(breakEnd - now) : '5 min break'}
+            </button>
+          </div>
+        )}
+      </section>
+      {id && member && (
+        <>
+          <div className="line">
+            {['👏', '🔥', '☕', '👋'].map((emoji) => (
+              <button
+                key={emoji}
+                onClick={() =>
+                  run(() =>
+                    updateDoc(person(id, me.uid), {
+                      reaction: member.reaction === emoji ? '' : emoji,
+                      seen: stamp(),
+                    }),
+                  )
+                }
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+          <Members people={people} goal={room?.goal} now={now} />
+        </>
+      )}
+      <Sound />
+      {!id && (
+        <>
+          <input
+            aria-label="YouTube link"
+            placeholder="Paste YouTube live or video URL"
+            value={url}
+            onChange={(e) => link(e.target.value)}
+          />
+          {videoId(url) === null && <p>Enter a valid YouTube URL.</p>}
+        </>
+      )}
+      {!id && !url && (
+        <a
+          target="_blank"
+          rel="noreferrer"
+          href="https://www.youtube.com/results?search_query=study+with+me+live"
+        >
+          Find Study With Me streams on YouTube ↗
+        </a>
+      )}
+      <Player video={id ? room?.video : videoId(url) || ''} />
+      {id && !running && (
+        <button
+          onClick={() =>
+            run(async () => {
+              if (
+                !confirm(host ? 'Close this room for everyone?' : 'Leave and remove your room minutes?')
+              )
+                return;
+              if (host) await updateDoc(roomRef(id), { closed: true, open: false });
+              else await deleteDoc(person(id, me.uid));
+              localStorage.removeItem('room:' + me.uid);
+              nav('/social?tab=rooms');
+            })
+          }
+        >
+          {host ? 'Close room' : 'Leave room'}
+        </button>
+      )}
+    </>
+  );
+}

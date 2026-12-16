@@ -74,9 +74,9 @@ function AccountBoundary({ children }: { children: React.ReactNode }) {
 
 function ProtectedRoute({ children, member = false }: { children: React.ReactNode; member?: boolean }) {
   const { user, profile, onboardingCompleted, loading, isAuthenticated } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   if (loading) return <RouteSkeleton />;
-  const query = member ? '?redirect=' + encodeURIComponent(pathname) : '';
+  const query = member ? '?redirect=' + encodeURIComponent(pathname + search) : '';
   if ((member && !isAuthenticated) || (!user && !profile?.isGuest)) {
     return <Navigate to={'/login' + query} replace />;
   }
@@ -166,6 +166,8 @@ function AnimatedAppRoutes() {
               <Route index element={<Home />} />
               <Route path="calendar" element={<Calendar />} />
               <Route path="more" element={<More />} />
+              <Route path="focus" element={<Social key="solo" />} />
+              <Route path="social" element={<ProtectedRoute member><Social key="social" /></ProtectedRoute>} />
             </Route>
 
             {/* Public Guides vs Protected App Views */}
@@ -232,14 +234,6 @@ function AnimatedAppRoutes() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/social"
-              element={
-                <ProtectedRoute member>
-                  <Social />
-                </ProtectedRoute>
-              }
-            />
             <Route path="/invite/:code" element={<InviteLanding />} />
             <Route
               path="/sync"
@@ -300,3 +294,4 @@ export default function App() {
     </AuthProvider>
   );
 }
+
