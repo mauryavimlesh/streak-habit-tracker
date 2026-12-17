@@ -1,9 +1,11 @@
+import { StreakLeaderboardView } from '../premium/StreakLeaderboardView';
+import type {LeaderboardEntry,LeaderboardScope} from '../premium/types';
 import React, { useState } from 'react';
-import { Crown, Sprout, Share2, Trophy } from 'lucide-react';
+import { Sprout, Share2, Trophy } from 'lucide-react';
 import { deleteDoc, orderBy, limit, updateDoc } from 'firebase/firestore';
 import { points, displayTime, league, periods, tally } from './core';
 import { scoreRef, publish } from './cloud';
-import { Avatar, Row, useRows, useRecord } from './ui';
+import { Drawer, Row, useRows, useRecord } from './ui';
 import type { Props } from './Focus';
 export function Board({
   me,
@@ -16,12 +18,18 @@ export function Board({
   const [scope, select] = useState(
     new URLSearchParams(location.search).get('scope') === 'friends' ? 'Friends' : 'Global',
   );
+  const [entry,inspect]=useState<LeaderboardEntry|null>(null);
+  const scopes: Record<LeaderboardScope,string>={global:'Global',friends:'Friends',regional:'India',college:'College'};
   const [period, change] = useState('App XP');
   const rows = useRows('focusScores', fail);
   const mine = rows.find((r) => r.id === me.uid);
   const [country, mark] = useState<boolean>();
   const [group, edit] = useState<string>();
-  const now = Date.now();
+  const [now,refreshTime] = useState(Date.now);
+  React.useEffect(() => {
+    const t = setInterval(() => refreshTime(Date.now()),60000);
+    return () => clearInterval(t);
+  },[]);
   const sorted = rows
     .filter(
       (r) =>
@@ -31,44 +39,24 @@ export function Board({
           (scope === 'India' && r.india === true) ||
           (scope === 'College' && mine?.group && r.group === mine.group)),
     )
-    .map((r) => ({ ...r, value: points(r, period, now), handle: r.handle }))
+    .filter(r=>typeof r.handle === 'string').map((r) => ({ ...r, value: points(r, period, now), handle: r.handle }))
     .sort((a, b) => b.value - a.value || a.handle.localeCompare(b.handle));
   const rank = sorted.findIndex((r) => r.id === me.uid);
   return (
     <>
-      <div className="line scopes">
-        {['Global', 'Friends', 'India', 'College'].map((s) => (
-          <button key={s} aria-pressed={scope === s} onClick={() => select(s)}>
-            {s}
-          </button>
-        ))}
-      </div>
+      <StreakLeaderboardView
+        entries={sorted.map((r,i)=>({id:r.id,rank:i+1,name:'@'+r.handle,xp:r.value,isCurrentUser:r.id===me.uid}))}
+        scope={Object.keys(scopes).find(k=>scopes[k]===scope) as LeaderboardScope}
+        regionalLabel="India" onScopeChange={key=>select(scopes[key])}
+        timeframes={['App XP','Today','Week','Month','All time'].map(id=>({id,label:id==='App XP'?'App XP · All time':'Focus XP · '+id}))}
+        selectedTimeframeId={period} onTimeframeChange={change}
+        onFilterClick={()=>document.getElementById('group-options')?.scrollIntoView({block:'center'})}
+        onSelectEntry={inspect}/>
+      {entry && <Drawer name={entry.name} close={()=>inspect(null)}>
+        <h2>#{entry.rank} · {scope}</h2>
+        <p>{entry.xp.toLocaleString()} {period==='App XP'?'App XP':'Focus XP · '+period}</p>
+      </Drawer>}
       {scope === 'College' && !mine?.group && <p>Join the board and add a shared college code below.</p>}
-      <select aria-label="Ranking period" value={period} onChange={(e) => change(e.target.value)}>
-        {['App XP', 'Today', 'Week', 'Month', 'All time'].map((s) => (
-          <option value={s} key={s}>
-            {s === 'App XP' ? 'App XP · All time' : 'Focus XP · ' + s}
-          </option>
-        ))}
-      </select>
-      {sorted.length > 0 && (
-        <div className="stands">
-          {[1, 0, 2].map((i) => {
-            const r = sorted[i];
-            return r ? (
-              <div key={r.id} className={'place p' + i}>
-                {i === 0 && <Crown />}
-                <Avatar name={r.handle} />
-                <small>@{r.handle}</small>
-                <b>{r.value.toLocaleString()} XP</b>
-                <strong>0{i + 1}</strong>
-              </div>
-            ) : (
-              <div key={i} />
-            );
-          })}
-        </div>
-      )}
       {rank >= 0 && (
         <div className="line personal">
           <Trophy />
@@ -78,7 +66,7 @@ export function Board({
           </b>
         </div>
       )}
-      <section className="panel">
+      <section className="panel" id="group-options">
         <h2>{mine ? 'You’re on the board' : 'Join the rankings'}</h2>
         <p>
           Share your handle, app XP and focus totals with signed-in users. App XP comes from your habit
@@ -133,15 +121,7 @@ export function Board({
           {mine ? 'Hide my scores' : 'Share my scores'}
         </button>
       </section>
-      {!sorted.length && <p>No shared scores in this group yet.</p>}
-      {sorted.slice(3).map((r, i) => (
-        <div className="row" key={r.id}>
-          <b>#{i + 4}</b>
-          <Avatar name={r.handle} />
-          <span>@{r.handle}</span>
-          <b>{r.value} XP</b>
-        </div>
-      ))}
+
     </>
   );
 }

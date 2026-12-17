@@ -1,17 +1,15 @@
+import { StreakSocialView } from '../premium/StreakSocialView';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router';
 import { addDoc, collection, deleteDoc, setDoc, updateDoc, where } from 'firebase/firestore';
 import {
-  Timer,
   ArrowRight,
   ArrowLeft,
   Check,
   Ellipsis,
   Plus,
-  Search,
   X,
   Flag,
-  ChevronRight,
 } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/AuthContext';
@@ -25,7 +23,7 @@ import {
 import { readLocalHabits, readLocalLogs } from '../lib/habitService';
 import { getOrInitUserInvite } from '../lib/inviteService';
 import { accept, requestFriend, disconnect, publish, ref, stamp } from '../social/cloud';
-import { codeValid, displayTime } from '../social/core';
+import { codeValid } from '../social/core';
 import { Avatar, Drawer, Run, Row, Share, useRows, useRecord } from '../social/ui';
 import { RoomList, Session } from '../social/Focus';
 import { Board, Summary } from '../social/Board';
@@ -39,7 +37,9 @@ export default function Social() {
   const solo = useLocation().pathname === '/focus';
   const code = q.get('room') || '';
   const room = codeValid(code) ? code : '';
-  const tab = room ? 'rooms' : q.get('tab') || 'friends';
+  const requested = q.get('tab');
+  const tab = room ? 'rooms' : requested === 'rooms' || requested === 'challenges' || requested === 'rankings' ? requested : 'friends';
+  const ranking = !solo && tab === 'rankings';
   const [panel, open] = useState(q.has('find') ? 'search' : '');
   const [term, edit] = useState(q.get('find') || '');
   const [selected, pick] = useState<Row | null>(null);
@@ -67,8 +67,10 @@ export default function Social() {
           : e?.message || 'Please try again.',
     );
   };
+  const inFlight = React.useRef(false);
   const run: Run = async (fn, success) => {
-    if (busy) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     work(true);
     warn('');
     say('');
@@ -78,6 +80,7 @@ export default function Social() {
     } catch (e) {
       fail(e);
     } finally {
+      inFlight.current = false;
       work(false);
     }
   };
@@ -94,7 +97,24 @@ export default function Social() {
   const outgoing = useRows(uid && !solo ? 'friend_requests' : '', fail, where('senderUid', '==', uid));
   const signals = useRows(uid && !solo ? 'studySignals' : '', cloudError, where('to', '==', uid));
   const blocks = useRows(uid && !solo ? 'users/' + uid + '/blocked' : '', fail);
+  const lastRoom = localStorage.getItem('room:' + uid) || '';
+  const sharedId = !limited && !solo && tab === 'friends' && codeValid(lastRoom) ? lastRoom : '';
+  const shared = useRecord(sharedId ? 'studyRooms/' + sharedId : '',cloudError);
+  const joined = useRecord(sharedId ? 'studyRooms/' + sharedId + '/people/' + uid : '',cloudError);
+  const recentRoom = sharedId && joined && shared && !shared.closed ? shared : null;
+  const participants = useRows(recentRoom ? 'studyRooms/' + sharedId + '/people' : '',cloudError);
   const blocked = blocks.map((b) => b.id);
+  const visibleFriends = friends.filter(f => f.status === 'accepted' && !blocked.includes(f.friendUid));
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{
+    if (!recentRoom) return;
+    setNow(Date.now());
+    const timer=setInterval(()=>setNow(Date.now()),15000);
+    return ()=>clearInterval(timer);
+  },[recentRoom?.id]);
+  const live = !!recentRoom?.started && recentRoom.started.toMillis()+recentRoom.minutes*60000>now;
+  const present = participants.filter(p=>!blocked.includes(p.id) && now-(p.seen?.toMillis()||0)<95000);
+  const focusing = present.filter(p=>live && p.status==='Focusing');
   const requests = incoming.filter((r) => r.status === 'pending' && !blocked.includes(r.senderUid));
   const sent = outgoing.filter((r) => r.status === 'pending');
   const signal = async (to: string, kind: string, id = '') => {
@@ -111,7 +131,7 @@ export default function Social() {
       throw Error('Could not send. Check your connection or wait 30 seconds between nudges.');
     }
   };
-  const common = { me, clock, fail, run, friends, signal };
+  const common = { me, clock, fail, run, friends:visibleFriends, signal };
   const active = clock?.started;
   const go = (t: string) => nav('/social?tab=' + t);
   const close = () => {
@@ -213,24 +233,10 @@ export default function Social() {
   );
   return (
     <div className="study">
-      <header>
-        {room && (
-          <button className="orb" aria-label="Back to rooms" onClick={() => go('rooms')}>
-            <ArrowLeft />
-          </button>
-        )}
-        <h1>{solo ? 'Focus' : room ? 'Study room' : 'Social'}</h1>
-        {!room && !solo && (
-          <>
-            <button aria-label="Search people" className="orb" onClick={() => open('search')}>
-              <Search />
-            </button>
-            <button aria-label="Invite friends" className="primary orb" onClick={() => open('invite')}>
-              <Plus />
-            </button>
-          </>
-        )}
-      </header>
+      {room && <header>
+        <button className="orb" aria-label="Back to rooms" onClick={() => go('rooms')}><ArrowLeft/></button>
+        <h1>Study room</h1>
+      </header>}
       {!panel && feedback}
       {limited && (
         <p role="status">Shared rooms and rankings are unavailable. You can still focus on this device.</p>
@@ -247,14 +253,21 @@ export default function Social() {
         </>
       ) : (
         <>
-          <nav className="sections">
-            {['Friends', 'Rooms', 'Rankings', 'Challenges'].map((t) => (
-              <button key={t} aria-pressed={t.toLowerCase() === tab} onClick={() => go(t.toLowerCase())}>
-                {t}
-                {t === 'Friends' && requests.length > 0 ? ' · ' + requests.length : ''}
-              </button>
-            ))}
-          </nav>
+          {tab !== 'rankings' && <StreakSocialView activeTab={tab} onTabChange={go} requestCount={requests.length}
+            liveRoom={{id:recentRoom?.id||'',title:recentRoom?.title||'Start a study room',isLive:live,
+              participantCount:focusing.length,participantAvatars:focusing.map(p=>({id:p.id,name:p.handle}))}}
+            friends={visibleFriends.map(f=>{
+              const p=participants.find(p=>p.id===f.friendUid);
+              const online=!!p && present.includes(p);
+              const studying=!!p && focusing.includes(p);
+              const partner=localStorage.getItem('partner:'+uid)===f.friendUid;
+              return {id:f.friendUid,name:'@'+f.friendUsername,isOnline:online,isFocusing:studying,focusMinutes:p?.minutes,
+                statusText:studying?'Focusing':online?'In room':partner?'Accountability partner':'Connected'};
+            })}
+            onSearchClick={()=>open('search')} onAddFriendClick={()=>open('invite')}
+            onSelectFriend={f=>{pick(visibleFriends.find(r=>r.friendUid===f.id)!);open('friend')}}
+            onJoinRoom={id=>limited?nav('/focus'):id?nav('/social?room='+id):go('rooms')}
+            onStudyWithMeClick={()=>nav('/focus?video=1')}/>}
           {active && (
             <button
               className="wide primary"
@@ -265,24 +278,6 @@ export default function Social() {
           )}
           {tab === 'friends' && (
             <>
-              <section className="scene hero">
-                <div className="rings" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                  <Timer />
-                </div>
-                <small>STUDY TOGETHER</small>
-                <h2>
-                  Focus with
-                  <br />
-                  your circle.
-                </h2>
-                <p>One timer. Your own goal.</p>
-                <button className="primary" onClick={() => limited ? nav('/focus') : go('rooms')}>
-                  {limited ? 'Solo focus' : 'Study rooms'} <ArrowRight />
-                </button>
-              </section>
               {signals
                 .filter((r) => !blocked.includes(r.by) && friends.some((f) => f.friendUid === r.by))
                 .map((s) => (
@@ -311,33 +306,6 @@ export default function Social() {
                   {requests.map(pending)}
                 </section>
               )}
-              <header>
-                <h2>
-                  Your circle <em>{friends.length}</em>
-                </h2>
-              </header>
-              {!friends.length && <p>Connect by @username or share your invite link.</p>}
-              {friends.map((f) => (
-                <button
-                  className="row wide"
-                  key={f.id}
-                  onClick={() => {
-                    pick(f);
-                    open('friend');
-                  }}
-                >
-                  <Avatar name={f.friendUsername} />
-                  <span>
-                    @{f.friendUsername}
-                    <small>
-                      {localStorage.getItem('partner:' + uid) === f.friendUid
-                        ? 'Accountability partner'
-                        : 'Connected'}
-                    </small>
-                  </span>
-                  <ChevronRight />
-                </button>
-              ))}
               {sent.map((r) => (
                 <div className="row" key={r.id}>
                   <span>
@@ -368,7 +336,7 @@ export default function Social() {
           )}
           {limited && ['rooms','rankings'].includes(tab) && <button onClick={() => nav('/focus')}>Open solo focus</button>}
           {!limited && tab === 'rooms' && <RoomList {...common} />}
-          {!limited && tab === 'rankings' && <Board {...common} friends={friends} blocked={blocked} />}
+          {!limited && tab === 'rankings' && <Board {...common} friends={visibleFriends} blocked={blocked} />}
           {tab === 'challenges' && (
             <>
               {!limited && <RoomList key="battle" {...common} challenge />}
@@ -607,3 +575,4 @@ export default function Social() {
     </div>
   );
 }
+
