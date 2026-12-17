@@ -4,6 +4,21 @@ import { getDatabaseWithUrl } from 'firebase-admin/database';
 import { getApp } from 'firebase-admin/app';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
+const liveURL='https://gen-lang-client-0220339798-default-rtdb.asia-southeast1.firebasedatabase.app';
+let lastSuccess=0;
+async function available(url:string){
+  if(!process.env.FIREBASE_SERVICE_ACCOUNT||url.replace(/\/$/,'')!==liveURL)return false;
+  if(Date.now()-lastSuccess<60000)return true;
+  try{
+    const {access_token}=await getApp().options.credential!.getAccessToken();
+    const check=await fetch(liveURL+'/access/health.json?shallow=true',{
+      headers:{Authorization:'Bearer '+access_token},signal:AbortSignal.timeout(4500)
+    });
+    if(!check.ok)return false;
+    lastSuccess=Date.now();
+    return true;
+  }catch{return false}
+}
 // No client may grant membership. Select the named STREAK database, never (default).
 export default async function handler(req:IncomingMessage,res:ServerResponse){
   res.setHeader('Cache-Control','private, no-store');
@@ -12,16 +27,18 @@ export default async function handler(req:IncomingMessage,res:ServerResponse){
     res.statusCode=status;
     res.end(JSON.stringify(data));
   }
+  const url=process.env.STREAK_RTDB_URL||liveURL;
+  if(req.method==='GET')return reply(200,{mode:await available(url)?'realtime':'firestore'});
   if(req.method!=='POST')return reply(405);
-  const url=process.env.STREAK_RTDB_URL;
-  if(!url)return reply(200,{mode:'firestore'});
-  if(!/^https:\/\/gen-lang-client-0220339798-default-rtdb\.asia-southeast1\.firebasedatabase\.app\/?$/.test(url)||!process.env.FIREBASE_SERVICE_ACCOUNT)return reply(503);
+  if(!process.env.FIREBASE_SERVICE_ACCOUNT)return reply(200,{mode:'firestore'});
+  if(url.replace(/\/$/,'')!==liveURL)return reply(503);
   const group=new URL(req.url||'/','https://local.invalid').searchParams.get('group')||'';
   if(!/^[A-Za-z0-9_-]{1,64}$/.test(group))return reply(400);
   const token=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
   if(!token)return reply(401);
   const session=await getAdminAuth().verifyIdToken(token).catch(()=>null);
   if(!session||session.firebase.sign_in_provider==='anonymous'||!/^[a-zA-Z0-9_-]{1,128}$/.test(session.uid))return reply(403);
+  if(!await available(url))return reply(200,{mode:'firestore'});
   try{
     const uid=session.uid;
     const db=getFirestore(getApp(),'ai-studio-streak-3f2772fc-2e01-4e9a-bb6c-f835e0775244');

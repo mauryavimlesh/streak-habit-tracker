@@ -9,8 +9,10 @@ async function request(method:string,url:string,token=''){
   return res.statusCode;
 }
 delete process.env.STREAK_RTDB_URL;
-assert.equal(await request('GET','/'),405);
+delete process.env.FIREBASE_SERVICE_ACCOUNT;
+assert.equal(await request('GET','/'),200);
 assert.equal(await request('POST','/'),200);
+process.env.FIREBASE_SERVICE_ACCOUNT='test-only';
 process.env.STREAK_RTDB_URL='https://untrusted.invalid';
 assert.equal(await request('POST','/'),503);
 process.env.STREAK_RTDB_URL='https://gen-lang-client-0220339798-default-rtdb.asia-southeast1.firebasedatabase.app';

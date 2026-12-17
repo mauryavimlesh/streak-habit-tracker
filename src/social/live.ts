@@ -5,13 +5,13 @@ import {app,auth} from '../lib/firebase';
 import type {Row} from './ui';
 
 // Enable only after rules and the membership bridge are provisioned.
-export const realtimeEnabled=import.meta.env.VITE_CONNECT_REALTIME==='true';
+const disabled=import.meta.env.VITE_CONNECT_REALTIME==='false';
 export function useLiveGroup(group:Row,uid:string,admins:Row[],fail:(e:any)=>void){
-  const [db,ready]=useState<Database|null>(null);
+  const [db,ready]=useState<Database|null|undefined>(disabled?null:undefined);
   const roster=group.members.join(',');
   const roles=admins.map(a=>a.id).sort().join(',');
   useEffect(()=>{
-    if(!realtimeEnabled)return;
+    if(disabled)return;
     let live=true,timer:ReturnType<typeof setTimeout>;
     const check=async()=>{
       try{
@@ -23,10 +23,11 @@ export function useLiveGroup(group:Row,uid:string,admins:Row[],fail:(e:any)=>voi
         if(!result.ok)throw Error(result.status===403?'Group access denied.':'Live group service unavailable. Reopen the group.');
         const access=await result.json();
         if(!live)return;
+        if(access.mode==='firestore'){ready(null);return}
         if(access.mode!=='realtime')throw Error('Live groups are not configured.');
         ready(getDatabase(app,access.url));
         timer=setTimeout(check,210000);
-      }catch(e){if(live){ready(null);fail(e)}}
+      }catch(e){if(live){fail(e)}}
     };
     void check();
     return ()=>{live=false;clearTimeout(timer)};

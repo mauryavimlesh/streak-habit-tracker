@@ -1,4 +1,4 @@
-import {useLiveGroup,useLiveRows,realtimeEnabled,postLive,deleteLive,clockLive,presence} from './live';
+import {useLiveGroup,useLiveRows,postLive,deleteLive,clockLive,presence} from './live';
 import {MeetStudy} from './MeetStudy';
 import {ClubBoard,Access,RequestAccess,removeMember} from './ClubBoard';
 import {callId,watchOffset,roundAt} from './library';
@@ -69,7 +69,9 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   const host=g.host===me.uid;
   const admins=useRows(base+'/admins',stop);
   const metadata=useRows(base+'/board',stop);
-  const live=useLiveGroup(g,me.uid,admins,stop);
+  const transport=useLiveGroup(g,me.uid,admins,stop);
+  const realtimeEnabled=transport!==null;
+  const live=transport||null;
   const channel='live/'+g.id;
   const [archive,showArchive]=useState(false);
   const oldSeats=useRows(!realtimeEnabled&&multiplayer?base+'/seats':'',stop);
@@ -142,8 +144,8 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
       document.removeEventListener('visibilitychange',beat);
       window.removeEventListener('online',beat);
     };
-  },[call,busy,shared,clock?.total,privateError,visible,multiplayer,me.handle,live]);
-  useEffect(()=>()=>{if(!realtimeEnabled&&multiplayer)void deleteDoc(seat).catch(()=>{})},[base,multiplayer]);
+  },[call,busy,shared,clock?.total,privateError,visible,multiplayer,me.handle,live,realtimeEnabled]);
+  useEffect(()=>()=>{if(!realtimeEnabled&&multiplayer)void deleteDoc(seat).catch(()=>{})},[base,multiplayer,realtimeEnabled]);
   useEffect(()=>{
     if(mine && (!seconds||roundOver))void endFocus();
   },[mine,seconds===0,roundOver]);
@@ -152,6 +154,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   return <section className="library">
     <button onClick={back}>‹ All groups</button>
     <h2>{g.title}</h2>
+    <small>{live?'Realtime connected':'Firestore mode'}</small>
 
     <small>{host?'You own this group. Add friends in Members & privacy.':'Your stats start private.'}</small>
     <p>{g.mode} · {here.length} here · {g.members.length}/12 members</p>
