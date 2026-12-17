@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {duration,meetCode,merged} from '../src/social/meetTime';
+const visits=[{start:300,end:400},{start:100,end:200},{start:150,end:250},{start:300,end:400},{start:400,end:NaN}];
+assert.deepEqual(merged(visits),[{start:100,end:250},{start:300,end:400}]);
+assert.equal(duration(visits),250);
+assert.equal(duration(visits,230),120);
+assert.equal(duration([...visits,...visits]),250);
+assert.equal(duration([{start:20,end:10}]),0);
+assert.equal(meetCode('https://meet.google.com/abc-defg-hij?authuser=0'),'abc-defg-hij');
+assert.equal(meetCode('https://meet.google.com.evil.com/abc-defg-hij'),'');
+assert.equal(meetCode('javascript:alert(1)'),'');
+console.log('Meet time and link checks passed');

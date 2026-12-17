@@ -1,3 +1,4 @@
+import {MeetStudy} from './MeetStudy';
 import {ClubBoard,Access,RequestAccess,removeMember} from './ClubBoard';
 import {callId,watchOffset,roundAt} from './library';
 import React,{useState,useEffect} from 'react';
@@ -111,6 +112,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   return <section className="library">
     <button onClick={back}>‹ All groups</button>
     <h2>{g.title}</h2>
+    <MeetStudy key={me.uid} me={me} group={g} chat={chat} blocked={blocked} active={!!call}/>
     <small>{host?'You own this group. Add friends in Members & privacy.':'Your stats start private.'}</small>
     <p>{g.mode} · {here.length} here · {g.members.length}/12 members</p>
     <small>Joining shares your handle and focus status. Members can read group history, including after joining later.</small>
