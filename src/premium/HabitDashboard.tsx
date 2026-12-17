@@ -10,7 +10,7 @@ import {StreakHabitDetailView} from './StreakHabitDetailView';
 import type {HabitAccentTheme, HabitIconKey,HeatmapCell} from './types';
 
 const themes:Record<string,HabitAccentTheme>={primary:'emerald',lime:'emerald',orange:'orange',pink:'rose',violet:'indigo',cyan:'cyan',yellow:'amber'};
-const icons:Record<string,HabitIconKey>={droplets:'droplet','book-open':'book',moon:'moon',dumbbell:'dumbbell',brain:'brain',sun:'sun',target:'timer',list:'pencil'};
+const icons:Record<string,HabitIconKey>={activity:'activity',coffee:'coffee',droplets:'droplet','book-open':'book',moon:'moon',dumbbell:'dumbbell',brain:'brain',sun:'sun',target:'timer',list:'pencil'};
 const pretty=(date:string)=>parseDateKey(date).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'});
 interface Props {
   habits:Habit[]; logs:HabitLog[]; today:string; streak:number; progress:Record<string,number>;

@@ -9,6 +9,8 @@ export type HabitAccentTheme =
   | 'rose';
 
 export type HabitIconKey =
+  | 'activity'
+  | 'coffee'
   | 'droplet'
   | 'pencil'
   | 'timer'

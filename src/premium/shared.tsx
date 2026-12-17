@@ -1,5 +1,7 @@
 import React from 'react';
 import {
+  Activity,
+  Coffee,
   Atom,
   BookOpen,
   Brain,
@@ -26,6 +28,10 @@ export function HabitIcon({
 }) {
   const props = { size, strokeWidth: 2.1, style: color ? { color } : undefined, 'aria-hidden': true as const };
   switch (icon) {
+    case 'activity':
+      return <Activity {...props} />;
+    case 'coffee':
+      return <Coffee {...props} />;
     case 'droplet':
       return <Droplets {...props} />;
     case 'pencil':
