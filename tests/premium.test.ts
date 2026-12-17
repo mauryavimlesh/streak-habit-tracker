@@ -21,3 +21,20 @@ assert.equal(pauseTime(resumed,100,6000),2300);
 assert.equal(pauseTime(changePause(resumed,100,7000),100,7500),2800);
 assert.equal(pauseTime(p,101,4000),0);
 console.log('Habit history and timer checks passed');
+
+import { rankScores } from '../src/social/rankings';
+const scores = [
+  {id:'1',handle:'me',group:'science',india:true,xp:50,total:30},
+  {id:'2',handle:'friend',group:'science',xp:40,total:60},
+  {id:'3',handle:'hidden',india:true,xp:150,total:150},
+  {id:'4',handle:'student',india:true,xp:100,total:2},
+];
+const board = (scope:string, period='App XP', uid='1') =>
+  rankScores(scores,uid,['2'],['3'],scope,period,Date.now()).map(r=>r.handle);
+assert.deepEqual(board('Global'),['student','me','friend']);
+assert.deepEqual(board('Friends'),['me','friend']);
+assert.deepEqual(board('India'),['student','me']);
+assert.deepEqual(board('College'),['me','friend']);
+assert.deepEqual(board('College','App XP','unknown'),[]);
+assert.deepEqual(board('Global','All time'),['friend','me','student']);
+console.log('Ranking visibility, opt-in groups and XP ordering passed');

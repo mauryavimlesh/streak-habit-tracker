@@ -44,7 +44,7 @@ export function StreakHabitsView({
       <header className="sp-header">
         <div
           className="sp-pill-btn sp-tabular"
-          aria-label={`Current global streak: ${globalStreak} days`}
+          aria-label={`Current global streak: ${globalStreak} ${globalStreak === 1 ? "day" : "days"}`}
           style={{ cursor: 'default', minHeight: 38, padding: '0 12px' }}
         >
           <Flame size={16} style={{ color: '#ff7b1c', fill: '#ff7b1c' }} aria-hidden="true" />
@@ -145,7 +145,7 @@ export function StreakHabitsView({
                   type="button"
                   onClick={() => onToggleCheckIn(habit.id)}
                   aria-pressed={habit.completedToday}
-                  disabled={busy===habit.id}
+                  disabled={!!busy}
                   aria-label={
                     habit.completedToday
                       ? `Undo check in for ${habit.name}`
@@ -178,6 +178,12 @@ export function StreakHabitsView({
               </article>
             );
           })}
+          {habits.length % 2 === 1 && (
+            <button type="button" className="sp-btn-reset sp-new-card" onClick={onAddHabit}>
+              <Plus size={24} aria-hidden="true" />
+              New habit
+            </button>
+          )}
         </div>
       )}
 

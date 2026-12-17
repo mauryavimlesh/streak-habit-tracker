@@ -105,6 +105,7 @@ function updateGuestNamespaceField(field: 'habits' | 'habitLogs', value: any) {
     const raw = localStorage.getItem(GUEST_DATA_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      if (value.some((record: {userId?: string}) => !isGuestRecord(record.userId))) return;
       parsed[field] = value;
       parsed.updatedAt = new Date().toISOString();
       localStorage.setItem(GUEST_DATA_KEY, JSON.stringify(parsed));
@@ -514,7 +515,8 @@ export const logHabit = async (logData: Omit<HabitLog, 'id' | 'createdAt' | 'upd
     l => l.habitId === logData.habitId && l.date === logData.date
   );
 
-  const previousStatus = existingIdx !== -1 ? localLogs[existingIdx].status : null;
+  const previous = localLogs[existingIdx];
+  const previousStatus = previous?.status ?? null;
 
   const completedAt = isNowCompleted
     ? (logData.completedAt || (existingIdx !== -1 ? localLogs[existingIdx].completedAt : undefined) || new Date().toISOString())
@@ -615,6 +617,17 @@ export const logHabit = async (logData: Omit<HabitLog, 'id' | 'createdAt' | 'upd
       habitLogsMemoryCache = null;
       return docRef.id;
     } catch (error) {
+      // Revert only this optimistic record, keeping newer edits and other habits.
+      const latest = readLocalLogs();
+      const index = latest.findIndex(l => l.habitId === updatedLog.habitId &&
+        l.userId === updatedLog.userId && l.date === updatedLog.date &&
+        l.updatedAt === updatedLog.updatedAt && l.progressValue === updatedLog.progressValue);
+      if (index !== -1) {
+        if (previous) latest[index] = previous;
+        else latest.splice(index, 1);
+        saveLocalLogs(latest);
+      }
+      habitLogsMemoryCache = null;
       handleFirestoreError(error, OperationType.WRITE, 'habit_logs');
     }
   }

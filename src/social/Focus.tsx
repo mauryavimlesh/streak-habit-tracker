@@ -159,7 +159,7 @@ export function RoomList({ me, run, fail, challenge = false }: Props & { challen
     </>
   );
 }
-function Sound() {
+function Sound({ room }: { room: boolean }) {
   const audio = useRef<AudioContext | null>(null);
   const [sound, set] = useState('');
   useEffect(
@@ -200,7 +200,7 @@ function Sound() {
       <Headphones />
       <select aria-label="Ambient sound" value={sound} onChange={(e) => play(e.target.value)}>
         <option value="">Quiet library</option>
-        <option>Soft rain</option>
+        {room && <option>Soft rain</option>}
         <option>Brown noise</option>
       </select>
     </div>
@@ -278,7 +278,7 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
   const people = useRows(id && member ? 'studyRooms/' + id + '/people' : '', fail);
   const here = people.filter((p) => now - (p.seen?.toMillis() || 0) < 95000);
   const [mins, select] = useState(() => !me.uid && localStorage.getItem('guest-clock') ? Number(localStorage.getItem('guest-length')) || 25 : 25);
-  const [task, edit] = useState(() => !me.uid ? localStorage.getItem('guest-subject') || 'Physics' : 'Physics');
+  const [task, edit] = useState(() => !me.uid && localStorage.getItem('guest-clock') ? localStorage.getItem('guest-subject') || 'Solo focus' : 'Physics');
   const [options, settings] = useState(false);
   const [raining,rain] = useState(false);
   const videoInput = useRef<HTMLInputElement>(null);
@@ -335,6 +335,8 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
       if (guest) {
         localStorage.removeItem('guest-clock');
         localStorage.removeItem('guest-pause');
+        localStorage.removeItem('guest-length');
+        localStorage.removeItem('guest-subject');
         setLocalPause(null);
         setSolo(0);
         result(0);
@@ -515,7 +517,7 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
           <Members people={people} goal={room?.goal} now={now} />
         </>
       )}
-      {!raining && <Sound />}
+      {!raining && <Sound room={!!id} />}
       {!id && (
         <>
           <input

@@ -1,9 +1,10 @@
+import { rankScores } from './rankings';
 import { StreakLeaderboardView } from '../premium/StreakLeaderboardView';
 import type {LeaderboardEntry,LeaderboardScope} from '../premium/types';
 import React, { useState } from 'react';
 import { Sprout, Share2, Trophy } from 'lucide-react';
 import { deleteDoc, orderBy, limit, updateDoc } from 'firebase/firestore';
-import { points, displayTime, league, periods, tally } from './core';
+import { displayTime, league, periods, tally } from './core';
 import { scoreRef, publish } from './cloud';
 import { Drawer, Row, useRows, useRecord } from './ui';
 import type { Props } from './Focus';
@@ -30,17 +31,7 @@ export function Board({
     const t = setInterval(() => refreshTime(Date.now()),60000);
     return () => clearInterval(t);
   },[]);
-  const sorted = rows
-    .filter(
-      (r) =>
-        !blocked.includes(r.id) &&
-        (scope === 'Global' ||
-          (scope === 'Friends' && (r.id === me.uid || friends.some((f) => f.friendUid === r.id))) ||
-          (scope === 'India' && r.india === true) ||
-          (scope === 'College' && mine?.group && r.group === mine.group)),
-    )
-    .filter(r=>typeof r.handle === 'string').map((r) => ({ ...r, value: points(r, period, now), handle: r.handle }))
-    .sort((a, b) => b.value - a.value || a.handle.localeCompare(b.handle));
+  const sorted = rankScores(rows, me.uid, friends.map(f => f.friendUid), blocked, scope, period, now);
   const rank = sorted.findIndex((r) => r.id === me.uid);
   return (
     <>

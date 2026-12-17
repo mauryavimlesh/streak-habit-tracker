@@ -159,18 +159,9 @@ export function StreakFocusView({
       <section className="sp-focus-ring-wrap" aria-label="Focus countdown">
         <svg
           viewBox="0 0 260 260"
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', filter: 'drop-shadow(0 0 3px #f96a1970)' }}
           aria-hidden="true"
         >
-          <defs>
-            <filter id="sp-tick-glow" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="2.4" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
           {Array.from({ length: totalTicks }, (_, i) => {
             const angle = (i / totalTicks) * 360;
             const lit = i < activeTicks;
@@ -184,7 +175,6 @@ export function StreakFocusView({
                 stroke={lit ? '#ff7d1e' : 'rgba(255, 225, 195, 0.14)'}
                 strokeWidth={lit ? '3.4' : '2.8'}
                 strokeLinecap="round"
-                filter={lit ? 'url(#sp-tick-glow)' : undefined}
                 transform={`rotate(${angle} 130 130)`}
               />
             );

@@ -149,7 +149,7 @@ export function StreakHabitDetailView({
             <span>Streak</span>
           </div>
           <div className="sp-stat-value sp-tabular">{habit.currentStreak}</div>
-          <div className="sp-stat-sub">Best: {habit.bestStreak} days</div>
+          <div className="sp-stat-sub">Best {habit.bestStreak} {habit.bestStreak === 1 ? 'day' : 'days'}</div>
         </div>
 
         <div className="sp-stat-card">
@@ -164,7 +164,7 @@ export function StreakHabitDetailView({
         <div className="sp-stat-card">
           <div className="sp-stat-label">
             <Clock size={14} style={{ color: 'rgba(255,255,255,0.82)' }} aria-hidden="true" />
-            <span>{habit.durationUnitLabel?.startsWith("%")?"Consistency":"Daily average"}</span>
+            <span>{habit.durationUnitLabel?.startsWith("%")?"Consistency":"Avg. per log"}</span>
           </div>
           <div className="sp-stat-value sp-tabular">{habit.avgDuration}</div>
           <div className="sp-stat-sub">{habit.durationUnitLabel || 'Minutes'}</div>
