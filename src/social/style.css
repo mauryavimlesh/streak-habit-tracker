@@ -1,5 +1,5 @@
 .study {
-  --lime: #ff9c53;
+  --lime: #dfa47f;
   --sub: #ccb8aa;
   --edge: rgba(255, 182, 124, 0.105);
   display: flex;
@@ -17,7 +17,7 @@
     Arial,
     sans-serif;
   overflow-wrap: anywhere;
-  background: radial-gradient(ellipse 105% 400px at 50% 6%, #642805ac, transparent 95%), #080401;
+  background: radial-gradient(ellipse 105% 400px at 50% 6%, #432b20aa, transparent 95%), #100d0b;
   min-height: 100%;
 }
 .study *:not(:where(.sp-shell *)) {
@@ -526,7 +526,7 @@
   background: transparent;
 }
 .study .primary {
-  background: linear-gradient(165deg, #ffae5f, #ff7a24);
+  background: linear-gradient(165deg, #e7b897, #d38d64);
 }
 .study .immersive:not(.scene) {
   position: fixed;
@@ -541,3 +541,27 @@
   .study .sp-segmented-tab {font-size:12px; padding:0 2px}
   .study .sp-avatar-stack-item:nth-child(n+2) {display:none}
 }
+.study .library {
+  background:linear-gradient(145deg,#33221a,#181210 75%);
+  border:1px solid #eec9ac26;border-radius:26px;padding:16px;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere
+}
+.study .library h2{font-size:21px;letter-spacing:-.03em}
+.study .library small,.study .library p{display:block;color:#ddc6b6}
+.study .library details,.study .library article{background:#ffffff06;border-radius:18px;padding:12px}
+.study .library summary,.study>details>summary{cursor:pointer;line-height:1.6;padding:5px;color:#f8dbc9}
+.study .library details>*:not(summary){margin-top:10px}
+.study .library .lib-row{justify-content:space-between;text-align:left}
+.study .library .lib-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.study .library .lib-actions>*{flex:1 1 auto;min-width:0}
+.study .library .lib-actions input{flex:1 1 110px}
+.study .library button[aria-pressed=true],.study .library button.primary{
+ background:linear-gradient(#ebba93,#d8946b);color:#241610
+}
+.study .library video{width:100%;max-height:240px;background:#100c09;border-radius:18px}
+.study .lib-chat{max-height:45dvh;overflow-y:auto;display:grid;gap:6px}
+.study .lib-chat strong{color:#edb28d}
+.study .lib-chat p{white-space:pre-wrap}
+.study .lib-chat button{font-size:12px;padding:4px 10px;margin-top:6px}
+.study .sp-shell.sp-shell--amber{background:transparent}
+.study{padding-bottom:116px}

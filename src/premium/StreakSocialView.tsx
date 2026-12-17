@@ -47,7 +47,7 @@ export function StreakSocialView({
   return (
     <div className="sp-shell sp-shell--amber">
       <header className="sp-header">
-        <h1 className="sp-title-xl">Social</h1>
+        <h1 className="sp-title-xl">Connect</h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
             type="button"
@@ -71,7 +71,7 @@ export function StreakSocialView({
       <div className="sp-segmented" role="tablist" aria-label="Social sections">
         {(['friends', 'rooms', 'challenges'] as SocialSubTab[]).map((tab) => {
           const isActive = currentTab === tab;
-          const label = tab.charAt(0).toUpperCase() + tab.slice(1);
+          const label = tab === 'rooms' ? 'Groups' : tab.charAt(0).toUpperCase() + tab.slice(1);
           return (
             <button
               key={tab}

@@ -3,14 +3,18 @@ export const THEMES = ['Quiet library', 'Rain', 'Brown noise', 'Forest'] as cons
 export function videoId(raw: string) {
   if (!raw.trim()) return '';
   try {
-    const u = new URL(raw.trim());
-    if (u.protocol !== 'https:') return null;
+    const trimmed=raw.trim();
+    if (trimmed.length>2048) return null;
+    const u = new URL(/^https:\/\//i.test(trimmed) ? trimmed : 'https://'+trimmed);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
+    const allowed = ['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be','www.youtube-nocookie.com','youtube-nocookie.com'];
+    if (!allowed.includes(u.hostname)) return null;
     const h = u.hostname.replace(/^(www|m)\./, '');
     const parts = u.pathname.split('/');
     const id =
       h === 'youtu.be'
         ? parts[1]
-        : h === 'youtube.com'
+        : ['youtube.com','music.youtube.com','youtube-nocookie.com'].includes(h)
           ? parts[1] === 'watch'
             ? u.searchParams.get('v')
             : ['live', 'embed', 'shorts'].includes(parts[1])

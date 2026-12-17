@@ -27,7 +27,7 @@ const ALL_THEME_ITEMS: ThemeItem[] = [
     id: 'system',
     name: 'System',
     desc: 'Follows your device settings',
-    bgPreview: '#0d0604',
+    bgPreview: '#110d0b',
     surfacePreview: '#21110b',
   },
   {
@@ -41,7 +41,7 @@ const ALL_THEME_ITEMS: ThemeItem[] = [
     id: 'dark',
     name: 'Espresso',
     desc: 'Warm brown glass and copper highlights',
-    bgPreview: '#0d0604',
+    bgPreview: '#110d0b',
     surfacePreview: '#21110b',
   },
   {
@@ -105,7 +105,7 @@ const ACCENT_LIST: { id: AccentColor; label: string; hex: string }[] = [
   { id: 'purple', label: 'Purple', hex: '#a855f7' },
   { id: 'pink', label: 'Neon', hex: '#ec4899' },
   { id: 'amber', label: 'Golden', hex: '#f59e0b' },
-  { id: 'orange', label: 'Copper', hex: '#ff924d' },
+  { id: 'orange', label: 'Copper', hex: '#e8a77d' },
   { id: 'red', label: 'Crimson', hex: '#ef4444' },
 ];
 

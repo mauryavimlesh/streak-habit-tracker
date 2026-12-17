@@ -47,7 +47,7 @@ export const ACCENT_COLOR_MAP: Record<
   blue: { hex: '#3b82f6', contrast: '#ffffff', name: 'Ocean', bgClass: 'bg-[#3b82f6]' },
   pink: { hex: '#ec4899', contrast: '#ffffff', name: 'Neon', bgClass: 'bg-[#ec4899]' },
   amber: { hex: '#f59e0b', contrast: '#0a0800', name: 'Golden', bgClass: 'bg-[#f59e0b]' },
-  orange: { hex: '#ff924d', contrast: '#240c02', name: 'Copper', bgClass: 'bg-[#ff924d]' },
+  orange: { hex: '#e8a77d', contrast: '#240c02', name: 'Copper', bgClass: 'bg-[#e8a77d]' },
   red: { hex: '#ef4444', contrast: '#ffffff', name: 'Crimson', bgClass: 'bg-[#ef4444]' },
 };
 
@@ -75,7 +75,7 @@ export const THEME_CONFIGS: Record<Exclude<ThemeMode, 'system'>, ThemeTokens> = 
   dark: {
     name: 'Espresso',
     desc: 'Warm brown glass and copper highlights',
-    bg: '#0d0604',
+    bg: '#110d0b',
     surface: '#21110b',
     surfaceElevated: '#301a10',
     surfaceGlass: 'rgba(35, 17, 10, 0.85)',

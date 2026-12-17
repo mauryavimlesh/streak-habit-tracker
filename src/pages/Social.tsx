@@ -1,3 +1,5 @@
+import {Library} from '../social/Library';
+import {displayTime} from '../social/core';
 import { StreakSocialView } from '../premium/StreakSocialView';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router';
@@ -91,6 +93,7 @@ export default function Social() {
     else fail(error);
   };
   const clock = useRecord(uid ? 'focusClocks/' + uid : '', cloudError);
+  const friendStats=useRecord(panel==='friend' && selected?.friendUid ? 'focusScores/'+selected.friendUid : '',fail);
   const mine = useRecord(uid ? 'focusScores/' + uid : '', cloudError);
   const friends = useRows(uid && !solo ? 'friends' : '', fail, where('userId', '==', uid));
   const incoming = useRows(uid && !solo ? 'friend_requests' : '', fail, where('receiverUid', '==', uid));
@@ -239,7 +242,7 @@ export default function Social() {
       </header>}
       {!panel && feedback}
       {limited && (
-        <p role="status">Shared rooms and rankings are unavailable. You can still focus on this device.</p>
+        <p role="status">Classic rooms and rankings are unavailable. You can still focus on this device.</p>
       )}
       {limited && room ? <button onClick={() => nav('/focus')}>Start a local timer</button> : solo || room ? (
         <>
@@ -267,7 +270,7 @@ export default function Social() {
             onSearchClick={()=>open('search')} onAddFriendClick={()=>open('invite')}
             onSelectFriend={f=>{pick(visibleFriends.find(r=>r.friendUid===f.id)!);open('friend')}}
             onJoinRoom={id=>limited?nav('/focus'):id?nav('/social?room='+id):go('rooms')}
-            onStudyWithMeClick={()=>nav('/focus?video=1')}/>}
+            onStudyWithMeClick={()=>go('rooms')}/>}
           {active && (
             <button
               className="wide primary"
@@ -335,7 +338,10 @@ export default function Social() {
             </>
           )}
           {limited && ['rooms','rankings'].includes(tab) && <button onClick={() => nav('/focus')}>Open solo focus</button>}
-          {!limited && tab === 'rooms' && <RoomList {...common} />}
+          {tab === 'rooms' && <>
+            <Library key={uid} {...common} blocked={blocked}/>
+            {!limited&&<details><summary>Classic study rooms</summary><RoomList {...common}/></details>}
+          </>}
           {!limited && tab === 'rankings' && <Board {...common} friends={visibleFriends} blocked={blocked} />}
           {tab === 'challenges' && (
             <>
@@ -494,6 +500,11 @@ export default function Social() {
       )}
       {panel === 'friend' && selected && (
         <Drawer name={'@' + selected.friendUsername} close={close}>
+          {friendStats && <section className="library">
+            <h2>{displayTime(friendStats.total)} focused</h2>
+            <p>{friendStats.xp} XP · Lifetime</p>
+            <small>Join the same library to share habit streaks.</small>
+          </section>}
           {feedback}
           {friends.some((f) => f.friendUid === selected.friendUid) && (
             <>

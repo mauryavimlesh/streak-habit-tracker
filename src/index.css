@@ -479,7 +479,7 @@ body, button, input, textarea, select {
 }
 .cu-save {padding:0 18px;background:var(--accent);color:var(--accent-contrast);border-radius:32px}
 [data-accent="orange"] :is(.cu-save,button.bg-accent-primary:not([aria-pressed])) {
-  background-image:linear-gradient(#ffaf70,#ff8534);
+  background-image:linear-gradient(#eac09d,#df9468);
   color:#260d02;box-shadow:inset 0 1px #ffdfc177,0 5px 16px #c04d1029;
 }
 @media(max-width:360px){

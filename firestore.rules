@@ -2,6 +2,81 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
+    // Connect v1. Closed roster, no public lookup or invite bearer links.
+    match /connectGroups/{gid} {
+      function realUser() {
+        return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+      function roster() {
+        return get(/databases/$(database)/documents/connectGroups/$(gid)).data.members;
+      }
+      function inside() { return realUser() && request.auth.uid in roster(); }
+      function named(d) {
+        return d.handle.matches('[a-z0-9_]{3,20}') &&
+          get(/databases/$(database)/documents/usernames/$(d.handle)).data.uid == request.auth.uid;
+      }
+      function clearPair(a,b) {
+        return !exists(/databases/$(database)/documents/users/$(a)/blocked/$(b)) &&
+          !exists(/databases/$(database)/documents/users/$(b)/blocked/$(a));
+      }
+      function validGroup(d) {
+        return d.keys().hasOnly(['host','title','members','video','mode','locked','added','at'])
+          && d.members is list && d.members.size() <= 12 && d.host in d.members
+          && d.members.toSet().size() == d.members.size() && d.locked is bool
+          && d.mode in ['Silent','Discussion','Pomodoro']
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 48
+          && (d.video == '' || d.video.matches('[a-zA-Z0-9_-]{11}'));
+      }
+      function addFriend(a,b) {
+        let uid = b.added;
+        return !a.locked && b.members == a.members.concat([uid])
+          && uid.matches('[A-Za-z0-9_-]{1,128}') && clearPair(a.host,uid)
+          && get(/databases/$(database)/documents/friends/$("fr_" + a.host + "_" + uid)).data.status == 'accepted';
+      }
+      function modify(a,b) {
+        return b.diff(a).affectedKeys().hasOnly(['members','added','video','locked'])
+          && ((request.auth.uid == a.host && (a.members.hasAll(b.members) || addFriend(a,b)))
+            || (b.diff(a).affectedKeys().hasOnly(['members']) && b.members == a.members.removeAll([request.auth.uid])));
+      }
+      allow read: if realUser() && request.auth.uid in resource.data.members;
+      allow create: if realUser() && validGroup(request.resource.data)
+        && request.resource.data.host == request.auth.uid && request.resource.data.at == request.time
+        && request.resource.data.members == [request.auth.uid] && request.resource.data.added == '';
+      allow update: if realUser() && request.auth.uid in resource.data.members
+        && validGroup(request.resource.data) && modify(resource.data,request.resource.data);
+      match /seats/{uid} {
+        function validSeat(d) {
+          return d.keys().hasOnly(['handle','at','status','call','total','streak'])
+            && d.at == request.time && named(d) && d.status in ['Studying','Break','Away']
+            && d.call.matches('([a-f0-9-]{36})?') && d.total is int && d.total >= -1 && d.streak is int && d.streak >= -1;
+        }
+        allow read: if inside();
+        allow create,update: if inside() && uid == request.auth.uid && validSeat(request.resource.data);
+        allow delete: if realUser() && uid == request.auth.uid;
+      }
+      match /chat/{id} {
+        function message(d) {
+          return d.keys().hasOnly(['by','handle','body','at']) && d.at == request.time
+            && d.by == request.auth.uid && named(d) && d.body is string && d.body.size() > 0 && d.body.size() <= 500;
+        }
+        allow read: if inside();
+        allow create: if inside() && message(request.resource.data);
+        allow delete: if inside() && (resource.data.by == request.auth.uid ||
+          get(/databases/$(database)/documents/connectGroups/$(gid)).data.host == request.auth.uid);
+      }
+      match /mail/{recipient}/signals/{id} {
+        function signal(d) {
+          return d.keys().hasOnly(['by','from','to','sdp','type','at']) && d.by == request.auth.uid
+            && d.at == request.time && d.sdp is string && d.sdp.size() < 24000
+            && d.type in ['offer','answer'] && d.from.size() == 36 && d.to.size() == 36
+            && get(/databases/$(database)/documents/connectGroups/$(gid)/seats/$(d.by)).data.call == d.from
+            && get(/databases/$(database)/documents/connectGroups/$(gid)/seats/$(recipient)).data.call == d.to;
+        }
+        allow create: if inside() && recipient in roster() && clearPair(request.auth.uid,recipient) && signal(request.resource.data);
+        allow read: if inside() && recipient == request.auth.uid;
+        allow delete: if realUser() && (request.auth.uid == recipient || request.auth.uid == resource.data.by);
+      }
+    }
     // Default catch-all deny as required by the Eight Pillars
     match /{document=**} {
       allow read, write: if false;
