@@ -1,16 +1,21 @@
-import { getAdminAuth } from './firebase-admin';
-import { getFirestore } from 'firebase-admin/firestore';
-import { getDatabaseWithUrl } from 'firebase-admin/database';
-import { getApp } from 'firebase-admin/app';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const liveURL='https://gen-lang-client-0220339798-default-rtdb.asia-southeast1.firebasedatabase.app';
+async function adminApp(){
+  const {cert,initializeApp,getApps}=await import('firebase-admin/app');
+  const projectId='gen-lang-client-0220339798';
+  const existing=getApps().find(a=>a.name==='connect-server');
+  if(existing)return existing;
+  const account=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT||'{}');
+  if(account.project_id!==projectId)throw Error('Project mismatch');
+  return initializeApp({projectId,credential:cert(account)},'connect-server');
+}
 let lastSuccess=0;
 async function available(url:string){
   if(!process.env.FIREBASE_SERVICE_ACCOUNT||url.replace(/\/$/,'')!==liveURL)return false;
   if(Date.now()-lastSuccess<60000)return true;
   try{
-    const {access_token}=await getApp().options.credential!.getAccessToken();
+    const {access_token}=await (await adminApp()).options.credential!.getAccessToken();
     const check=await fetch(liveURL+'/access/health.json?shallow=true',{
       headers:{Authorization:'Bearer '+access_token},signal:AbortSignal.timeout(4500)
     });
@@ -36,12 +41,16 @@ export default async function handler(req:IncomingMessage,res:ServerResponse){
   if(!/^[A-Za-z0-9_-]{1,64}$/.test(group))return reply(400);
   const token=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
   if(!token)return reply(401);
-  const session=await getAdminAuth().verifyIdToken(token).catch(()=>null);
-  if(!session||session.firebase.sign_in_provider==='anonymous'||!/^[a-zA-Z0-9_-]{1,128}$/.test(session.uid))return reply(403);
   if(!await available(url))return reply(200,{mode:'firestore'});
+  const app=await adminApp();
+  const {getAuth}=await import('firebase-admin/auth');
+  const session=await getAuth(app).verifyIdToken(token).catch(()=>null);
+  if(!session||session.firebase.sign_in_provider==='anonymous'||!/^[a-zA-Z0-9_-]{1,128}$/.test(session.uid))return reply(403);
   try{
+    const {getFirestore}=await import('firebase-admin/firestore');
+    const {getDatabaseWithUrl}=await import('firebase-admin/database');
     const uid=session.uid;
-    const db=getFirestore(getApp(),'ai-studio-streak-3f2772fc-2e01-4e9a-bb6c-f835e0775244');
+    const db=getFirestore(app,'ai-studio-streak-3f2772fc-2e01-4e9a-bb6c-f835e0775244');
     const doc=db.doc('connectGroups/'+group);
     const snapshot=await doc.get();
     const g=snapshot.data();
@@ -50,7 +59,7 @@ export default async function handler(req:IncomingMessage,res:ServerResponse){
     const handle=profile.get('userNameNormalized');
     if(!/^[a-z0-9_]{3,20}$/.test(handle)||typeof handle!=='string')return reply(403);
     const roles=new Set(admins.docs.map(d=>d.id));
-    const acl=getDatabaseWithUrl(url).ref('access/'+group);
+    const acl=getDatabaseWithUrl(url,app).ref('access/'+group);
     const revision=snapshot.updateTime!.toMillis();
     const granted=await acl.transaction(old=>{
       if(old?.revision>revision)return;

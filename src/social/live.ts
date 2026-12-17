@@ -20,6 +20,11 @@ export function useLiveGroup(group:Row,uid:string,admins:Row[],fail:(e:any)=>voi
         const result=await fetch('/api/connect-live?group='+encodeURIComponent(group.id),{
           method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken()},signal:AbortSignal.timeout(12000)
         });
+        if(!live)return;
+        if(result.status>=500||result.status===404){
+          ready(null);
+          return;
+        }
         if(!result.ok)throw Error(result.status===403?'Group access denied.':'Live group service unavailable. Reopen the group.');
         const access=await result.json();
         if(!live)return;
