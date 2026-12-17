@@ -131,7 +131,8 @@ export async function checkUsernameAvailability(username: string, currentUid?: s
 export async function claimUsername(
   userId: string,
   rawUsername: string,
-  oldRawUsername?: string
+  oldRawUsername?: string,
+  setup?: {name: string; avatarUrl: string; email: string}
 ): Promise<ClaimUsernameResult> {
   const validation = validateUsernameSyntax(rawUsername);
   if (!validation.isValid) {
@@ -182,7 +183,14 @@ export async function claimUsername(
       transaction.set(
         userDocRef,
         {
-          name: profile?.name || 'Explorer',
+          name: setup?.name || profile?.name || 'Explorer',
+          ...(setup ? {
+            displayName: setup.name,
+            avatarUrl: setup.avatarUrl,
+            ...(setup.email.length <= 100 ? {email: setup.email} : {}),
+            onboardingCompleted: true,
+            hasCompletedOnboarding: true,
+          } : {}),
           userName: cleanOriginal,
           userNameNormalized: normalized,
           updatedAt: serverTimestamp(),

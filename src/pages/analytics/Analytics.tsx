@@ -119,8 +119,15 @@ export default function Analytics() {
   useEffect(() => {
     loadData();
 
+    // Cloud reads also update local caches and emit these events. Re-querying
+    // here caused each task snapshot to trigger another full cloud read.
     const onDataUpdated = () => {
-      loadData();
+      setHabits(readLocalHabits());
+      setLogs(readLocalLogs());
+      setTasks(readLocalTasks());
+      setGoals(readLocalGoals());
+      setActivities(getLocalActivities());
+      setJournals(readLocalJournal());
     };
 
     window.addEventListener('streak_habits_updated', onDataUpdated);
@@ -1006,3 +1013,4 @@ export default function Analytics() {
     </div>
   );
 }
+

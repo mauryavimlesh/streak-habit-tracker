@@ -54,7 +54,7 @@ type AuthMode = 'login' | 'signup' | 'forgot_password';
 export default function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, continueAsGuest, updateProfile, migrateGuestData } = useAuth();
+  const { user, continueAsGuest, retryProfile, migrateGuestData } = useAuth();
 
   // Mode & Step state
   const [mode, setMode] = useState<AuthMode>(() => {
@@ -256,8 +256,8 @@ export default function Login() {
     e.preventDefault();
     setError(null);
     const cleanDisplay = displayName.trim();
-    if (!cleanDisplay) {
-      setError('Please enter your display name.');
+    if (!cleanDisplay || cleanDisplay.length > 100) {
+      setError('Enter a display name of 1–100 characters.');
       return;
     }
     const cleanUser = username.trim().toLowerCase();
@@ -307,20 +307,14 @@ export default function Login() {
       }
 
       // 2. ATOMIC Username Claim in Firestore
-      const claimResult = await claimUsername(uid, cleanUser);
+      const claimResult = await claimUsername(uid, cleanUser, undefined, {
+        name: cleanDisplay, email: cleanEmail, avatarUrl: avatarDataUrl || '',
+      });
       if (!claimResult.success) {
         throw new Error(claimResult.error || 'Failed to claim username.');
       }
 
-      // Confirm the profile write before presenting success.
-      await updateProfile({
-        name: cleanDisplay,
-        displayName: cleanDisplay,
-        userName: cleanUser,
-        avatarUrl: avatarDataUrl || '',
-        onboardingCompleted: true,
-        hasCompletedOnboarding: true,
-      });
+      retryProfile();
 
       // 5. Migrate Guest Records if applicable
       if (hadGuestData || localHabits.length > 0 || localXP > 0) {
@@ -1154,3 +1148,4 @@ export default function Login() {
     </div>
   );
 }
+

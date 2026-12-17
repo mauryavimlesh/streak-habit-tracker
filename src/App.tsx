@@ -59,23 +59,27 @@ import { OfflineStatusBanner } from './components/pwa/OfflineStatusBanner';
 import { SplashScreen } from './components/ui/SplashScreen';
 
 function AccountBoundary({ children }: { children: React.ReactNode }) {
-  const { loading, authState, logout } = useAuth();
+  const { loading, authState, profileError, retryProfile, logout } = useAuth();
   if (loading) return <RouteSkeleton />;
   if (authState === 'error') return (
-    <main className="mx-auto max-w-sm p-8 text-center text-white" role="alert">
-      <h1 className="text-xl font-bold">Couldn’t load your profile</h1>
-      <p className="my-4 text-sm text-slate-300">Check your connection and try again.</p>
-      <button className="rounded-full bg-accent-primary px-5 py-3 text-black" onClick={() => window.location.reload()}>Retry</button>
-      <button className="ml-4 p-3" onClick={() => void logout()}>Sign out</button>
+    <main className="min-h-dvh bg-black px-5 py-16 text-white" role="alert">
+      <section className="mx-auto max-w-sm rounded-3xl border border-orange-300/20 bg-gradient-to-br from-orange-950 to-neutral-950 p-6">
+        <p className="mb-4 text-sm font-semibold text-orange-300">STREAK</p>
+        <h1 className="text-xl font-semibold">Profile sync paused</h1>
+        <p className="my-4 text-sm leading-6 text-orange-50/85">{profileError}</p>
+        <button className="rounded-full bg-orange-400 px-6 py-3 font-semibold text-black" onClick={retryProfile}>Retry</button>
+        <button className="ml-4 p-3" onClick={() => void logout()}>Sign out</button>
+      </section>
     </main>
   );
   return <>{children}</>;
 }
 
 function ProtectedRoute({ children, member = false }: { children: React.ReactNode; member?: boolean }) {
-  const { user, profile, onboardingCompleted, loading, isAuthenticated } = useAuth();
+  const { user, profile, onboardingCompleted, loading, isAuthenticated, authState } = useAuth();
   const { pathname, search } = useLocation();
   if (loading) return <RouteSkeleton />;
+  if (authState === 'error') return <AccountBoundary>{null}</AccountBoundary>;
   const query = member ? '?redirect=' + encodeURIComponent(pathname + search) : '';
   if ((member && !isAuthenticated) || (!user && !profile?.isGuest)) {
     return <Navigate to={'/login' + query} replace />;

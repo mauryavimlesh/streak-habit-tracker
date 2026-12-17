@@ -1,3 +1,5 @@
+import { observeProfile } from './profileRecovery';
+import firebaseConfig from '../../firebase-applet-config.json';
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
 import { User, onAuthStateChanged, signOut as fbSignOut } from 'firebase/auth';
 import { auth, db } from './firebase';
@@ -97,6 +99,8 @@ export interface AuthContextType {
   isGuest: boolean;
   isAuthenticated: boolean;
   authState: AuthState;
+  profileError: string | null;
+  retryProfile: () => void;
   onboardingCompleted: boolean;
   loading: boolean;
   logout: () => Promise<void>;
@@ -280,6 +284,8 @@ const AuthContext = createContext<AuthContextType>({
   authState: 'loading',
   onboardingCompleted: false,
   loading: true,
+  profileError: null,
+  retryProfile: () => {},
   logout: async () => {},
   signOut: async () => {},
   updateProfile: async () => {},
@@ -296,6 +302,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const reconnect = React.useRef<() => void>(() => {});
+  const retryProfile = useCallback(() => reconnect.current(), []);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const isAuthenticated = Boolean(user && !user.isAnonymous);
@@ -420,6 +428,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     let stopProfile = () => {};
     const unsubscribe = onAuthStateChanged(auth, (account) => {
       stopProfile();
+      reconnect.current = () => {};
       stopProfile = () => {};
       identifyUser(account?.uid || null);
       setAuthError(null);
@@ -446,12 +455,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       // Subscribe to this account only. A guest flag or another tab's local
       // profile must never complete onboarding for a newly signed-in user.
-      const stop = onSnapshot(doc(db, 'users', uid), { includeMetadataChanges: true }, (snapshot) => {
-        if (auth.currentUser?.uid !== uid || snapshot.metadata.hasPendingWrites) return;
-        const data = snapshot.data() ?? {};
+      const receive = (data: Record<string, any>) => {
+        setAuthError(null);
         const handle = data.userNameNormalized || '';
         const complete = Boolean(handle && (data.onboardingCompleted || data.hasCompletedOnboarding));
-        const name = data.name || account.displayName || '';
+        const name = data.name || data.displayName || account.displayName || '';
         const next: UserProfile = {
           ...data, isGuest: false, name, displayName: name, userName: handle,
           email: account.email || '', avatarUrl: data.avatarUrl ?? account.photoURL ?? '',
@@ -469,14 +477,35 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             applyAppearanceSettings(theme);
           }
         } catch { /* Profile is still available in memory. */ }
-      }, () => {
+      };
+      const subscribe = () => {
         if (auth.currentUser?.uid !== uid) return;
-        setAuthError('Unable to load your account.');
-        setLoading(false);
-      });
-      stopProfile = stop;
+        stopProfile();
+        setLoading(true);
+        setAuthError(null);
+        stopProfile = observeProfile({
+          current: () => auth.currentUser?.uid === uid,
+          watch: (ready, fail) => onSnapshot(doc(db, 'users', uid), {includeMetadataChanges:true}, snap => {
+            if (!snap.metadata.hasPendingWrites && !snap.metadata.fromCache) ready(snap.data());
+          }, fail),
+          read: async refresh => {
+            if (refresh) await account.getIdToken(true);
+            const lite = await import('firebase/firestore/lite');
+            if (auth.currentUser?.uid !== uid) throw new Error('Session changed');
+            const database = lite.getFirestore(auth.app, firebaseConfig.firestoreDatabaseId);
+            return (await lite.getDoc(lite.doc(database, 'users', uid))).data();
+          },
+          receive,
+          failed: message => {
+            setAuthError(message);
+            setLoading(false);
+          },
+        });
+      };
+      reconnect.current = subscribe;
+      subscribe();
     });
-    return () => { unsubscribe(); stopProfile(); };
+    return () => { unsubscribe(); stopProfile(); reconnect.current = () => {}; };
   }, []);
 
   const logout = useCallback(async () => {
@@ -516,6 +545,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // Publish only confirmed writes. The profile listener handles other tabs.
     await saveUserProfileToFirestore(data, currentUser.uid);
     if (auth.currentUser?.uid !== currentUser.uid) return;
+    setAuthError(null);
     setProfile(prev => {
       const name = data.name ?? data.displayName ?? prev?.name ?? '';
       return { ...prev, ...data, name, displayName: name, isGuest: false };
@@ -597,6 +627,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     isGuest,
     isAuthenticated,
     authState: session.authState,
+    profileError: authError,
+    retryProfile,
     onboardingCompleted,
     loading,
     logout,
@@ -611,6 +643,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     migrateGuestData,
   }), [
     session,
+    authError,
+    retryProfile,
     user,
     profile,
     isGuest,
@@ -636,3 +670,4 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 };
 
 export const useAuth = () => useContext(AuthContext);
+
