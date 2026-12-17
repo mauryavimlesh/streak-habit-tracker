@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutGrid, Timer, Users, Trophy } from 'lucide-react';
+import { House, Timer, Users, Trophy } from 'lucide-react';
 import type { PremiumTab } from './types';
 import './streak-premium.css';
 
@@ -14,7 +14,7 @@ const DOCK_ITEMS: Array<{
   label: string;
   Icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
 }> = [
-  { id: 'habits', label: 'Habits', Icon: LayoutGrid },
+  { id: 'habits', label: 'Habits', Icon: House },
   { id: 'focus', label: 'Focus', Icon: Timer },
   { id: 'social', label: 'Social', Icon: Users },
   { id: 'leaderboard', label: 'Leaderboard', Icon: Trophy },

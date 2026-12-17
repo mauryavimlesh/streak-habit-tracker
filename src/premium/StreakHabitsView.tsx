@@ -1,5 +1,8 @@
+import {useAuth} from '../lib/AuthContext';
+import {addDays,parseDateKey,getTodayDateKey} from '../lib/dateUtils';
+import {useNavigate} from 'react-router';
 import React from 'react';
-import { Check, Flame, Plus } from 'lucide-react';
+import { Check, Flame, Plus, CalendarDays, ArrowUpRight, Settings, Search, X } from 'lucide-react';
 import { HabitIcon } from './shared';
 import type { HeatmapCell, PremiumHabitItem } from './types';
 import './streak-premium.css';
@@ -39,54 +42,70 @@ export function StreakHabitsView({
   const completedCount = habits.filter((h) => h.completedToday).length;
   const totalCount = habits.length;
 
+  const {profile} = useAuth();
+  const go = useNavigate();
+  const [search,setSearch] = React.useState(false);
+  const [query,setQuery] = React.useState('');
+  const [offset,setOffset] = React.useState(0);
+  const name = profile?.displayName || profile?.name || 'Guest';
+  const visible = habits.filter(h=>h.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const today = habits[0]?.recentCells.filter(c=>c.date).at(-1)?.date || getTodayDateKey();
+  const week = Array.from({length:7},(_,i)=>{
+    const date = addDays(today,i-6-offset);
+    const count = habits.filter(h=>date===today ? h.completedToday :
+      h.recentCells.some(c=>c.date===date && c.level>1)).length;
+    return {date,count,day:parseDateKey(date).toLocaleDateString('en',{weekday:'short'})};
+  });
+  const total = week.reduce((sum,d)=>sum+d.count,0);
+  const max = Math.max(1,...week.map(d=>d.count));
+  const percent = Math.round(completedCount*100/Math.max(totalCount,1));
   return (
-    <div className="sp-shell sp-shell--oled">
-      <header className="sp-header">
-        <div
-          className="sp-pill-btn sp-tabular"
-          aria-label={`Current global streak: ${globalStreak} ${globalStreak === 1 ? "day" : "days"}`}
-          style={{ cursor: 'default', minHeight: 38, padding: '0 12px' }}
-        >
-          <Flame size={16} style={{ color: '#ff7b1c', fill: '#ff7b1c' }} aria-hidden="true" />
-          <span>{globalStreak}</span>
-        </div>
-
-        <h1 className="sp-title-md" style={{ fontSize: '1.22rem', fontWeight: 700 }}>
-          {title}
-        </h1>
-
-        <button
-          type="button"
-          onClick={onAddHabit}
-          className="sp-btn-reset sp-pill-btn"
-          aria-label="Add new habit"
-        >
-          <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
-          <span>Add</span>
+    <div className="sp-shell copper">
+      <header className="cu-row">
+        <button className="cu-user" onClick={()=>go('/more')}>
+          {profile?.avatarUrl ? <img src={profile.avatarUrl} alt=""/> : <b>{name.slice(0,1).toUpperCase()}</b>}
+          <span>{name}<small>{profile?.userName ? '@'+profile.userName : 'My profile'}</small></span>
         </button>
+        <button className="cu-icon" aria-label="Search habits" aria-expanded={search}
+          onClick={()=>{setSearch(!search);setQuery('')}}>{search?<X/>:<Search/>}</button>
+        <button className="cu-icon" aria-label="Settings" onClick={()=>go('/more')}><Settings/></button>
       </header>
-
-      <section aria-label="Today progress">
-        <div className="sp-habits-progress-row">
-          <span style={{ fontSize: '0.96rem', fontWeight: 600 }}>Today</span>
-          <span className="sp-tabular" style={{ fontSize: '0.88rem', color: 'rgba(255,255,255,0.72)' }}>
-            {completedCount} of {totalCount} done
-          </span>
+      {search ? <input type="search" autoFocus aria-label="Find a habit" placeholder="Search your habits" value={query}
+        onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Escape'){setQuery('');setSearch(false)}}}/> :
+      <>
+        <div className="cu-row cu-intro">
+          <h1>{title}<br/>Overview</h1>
+          <button onClick={onAddHabit} className="cu-add" aria-label="Add new habit"><Plus size={17}/>New habit</button>
         </div>
-        <div className="sp-habits-segments" role="progressbar" aria-valuenow={completedCount} aria-valuemin={0} aria-valuemax={Math.max(1, totalCount)}>
-          {totalCount === 0 ? (
-            <div className="sp-habits-segment" />
-          ) : (
-            habits.map((h, i) => (
-              <div
-                key={h.id}
-                className={`sp-habits-segment ${i < completedCount ? 'sp-habits-segment--done' : ''}`}
-              />
-            ))
-          )}
-        </div>
-      </section>
-
+        <section className="cu-panel" aria-label="Weekly check-ins">
+          <div className="cu-row">
+            <div><small>{offset?'Previous 7 days':'Last 7 days'}</small><h2>Habit activity</h2></div>
+            <button className="cu-icon" aria-label={offset?'Show last 7 days':'Show previous 7 days'} aria-pressed={!!offset}
+              onClick={()=>setOffset(offset?0:7)}><CalendarDays/></button>
+            <button className="cu-icon" aria-label="Open analytics" onClick={()=>go('/analytics')}><ArrowUpRight/></button>
+          </div>
+          <div className="cu-row cu-total"><strong>{total}</strong> check-ins
+            <span><Flame size={15}/>{globalStreak} day streak</span>
+          </div>
+          <div className="cu-bars">
+            {week.map(({date,count,day})=><div key={date} aria-label={date+' · '+count+' check-ins'}>
+              <div className="cu-track"><i style={{height:count?count/max*82+'%':'0%'}}/></div>
+              <b>{count}</b>{day}
+            </div>)}
+          </div>
+        </section>
+        <section className="cu-panel" aria-label="Today progress">
+          <div className="cu-row"><div><small>Today</small><h2>Daily progress</h2></div><strong>{percent}%</strong></div>
+          <div className="cu-meter" role="progressbar" aria-label="Daily completion" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+            <i style={{width:percent+'%'}}/>
+          </div>
+          <div className="cu-row"><small>{completedCount} of {totalCount} done</small><small>{totalCount-completedCount} remaining</small></div>
+        </section>
+      </>}
+      <div className="cu-row cu-heading"><h2>{search?'Search results':'My habits'}</h2>
+        <button className="cu-icon" aria-label="Open planner" onClick={()=>go('/calendar')}><CalendarDays/></button>
+      </div>
+      {!visible.length && totalCount>0 && <p>No matching habits</p>}
       {habits.length === 0 ? (
         <div
           className="sp-stat-card"
@@ -106,7 +125,7 @@ export function StreakHabitsView({
         </div>
       ) : (
         <div className="sp-habits-grid">
-          {habits.map((habit) => {
+          {visible.map((habit) => {
             const cells = padMiniCells(habit.recentCells);
             return (
               <article
