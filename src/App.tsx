@@ -58,6 +58,32 @@ import { PWAUpdateToast } from './components/pwa/PWAUpdateToast';
 import { OfflineStatusBanner } from './components/pwa/OfflineStatusBanner';
 import { SplashScreen } from './components/ui/SplashScreen';
 
+// A quota outage must not grant access to cached account data.
+function OfflineFocus() {
+  const [until,setUntil]=React.useState(0);
+  const [now,tick]=React.useState(Date.now);
+  React.useEffect(()=>{
+    if(!until)return;
+    const id=setInterval(()=>{
+      const time=Date.now();
+      tick(time);
+      if(time>=until)clearInterval(id);
+    },1000);
+    return ()=>clearInterval(id);
+  },[until]);
+  const left=Math.max(0,Math.ceil((until-now)/1000));
+  return <section className="mt-5 border-t border-white/15 pt-4">
+    <h2 className="font-semibold">Offline focus</h2>
+    <p className="my-2 text-sm text-orange-100">This timer runs on this screen only. No XP or cloud history. Refreshing or retrying ends it.</p>
+    {until>0&&<p className="my-3 text-3xl tabular-nums" role="timer">{left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Session complete'}</p>}
+    <button className="rounded-full bg-white/10 px-5 py-3" onClick={()=>{
+      const start=Date.now();
+      tick(start);
+      setUntil(left?0:start+25*60000);
+    }}>{left?'Stop timer':'Start 25 min'}</button>
+  </section>;
+}
+
 function AccountBoundary({ children }: { children: React.ReactNode }) {
   const { loading, authState, profileError, retryProfile, logout } = useAuth();
   if (loading) return <RouteSkeleton />;
@@ -69,6 +95,7 @@ function AccountBoundary({ children }: { children: React.ReactNode }) {
         <p className="my-4 text-sm leading-6 text-orange-50/85">{profileError}</p>
         <button className="rounded-full bg-orange-400 px-6 py-3 font-semibold text-black" onClick={retryProfile}>Retry</button>
         <button className="ml-4 p-3" onClick={() => void logout()}>Sign out</button>
+      <OfflineFocus />
       </section>
     </main>
   );

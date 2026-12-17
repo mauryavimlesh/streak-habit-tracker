@@ -26,7 +26,7 @@ export function Library(props:Props){
       setError(false);
       setGroups(snap.docs.map(d=>({...d.data(),id:d.id})));
     }
-  },()=>{setGroups([]);setError(true)}),[me.uid]);
+  },err=>{setGroups([]);setError(true);props.fail(err)}),[me.uid]);
   useEffect(()=>{
     const offline=()=>{select('');setGroups([])};
     window.addEventListener('offline',offline);
@@ -62,7 +62,9 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   const [video,setVideo]=useState(''),[playing,play]=useState('');
   const [privateError,deny]=useState(false);
   const stop=(e:any)=>{deny(true);dial('');fail(e)};
-  const seats=useRows(base+'/seats',stop);
+  const multiplayer=g.members.length>1;
+  const [manage,manageOpen]=useState(false);
+  const seats=useRows(multiplayer?base+'/seats':'',stop);
   const chat=useRows(base+'/chat',stop,orderBy('at','desc'),limit(60));
   const now=useTime();
   const host=g.host===me.uid;
@@ -82,7 +84,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   const chatTitle=React.useRef<HTMLHeadingElement>(null);
   const [media,setMedia]=useState(false);
   const [visible,setVisible]=useState(true);
-  const here=activeSeats<Row>(seats,g.members,blocked,now);
+
   
   
   const subject='Library '+g.id;
@@ -90,6 +92,11 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   const mine=running && clock?.subject===subject;
   const seconds=mine?Math.max(0,clock!.minutes*60-Math.floor((now-running)/1000)):0;
   const busy=mine&&seconds>0;
+  // No server presence traffic until a second member is admitted.
+  const here=multiplayer?activeSeats<Row>(seats,g.members,blocked,now):visible?[{
+    id:me.uid,handle:me.handle,status:busy?'Studying':'Break',call,
+    ...privacyStats(shared,clock?.total||0,shared?calculateGlobalHabitStreak(readLocalHabits(),readLocalLogs()).currentStreak:0)
+  } as Row]:[];
   const endFocus=()=>run(async()=>{
     const n=await finish(me,running,Date.now());
     setJoined(0);
@@ -99,20 +106,32 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
 
   
   useEffect(()=>{
-    if(privateError)return;
+    if(privateError||!multiplayer)return;
     if(!visible){void deleteDoc(seat).catch(stop);return}
     const data={handle:me.handle,call,status:busy?'Studying':'Break',
       ...privacyStats(shared,clock?.total||0,shared?calculateGlobalHabitStreak(readLocalHabits(),readLocalLogs()).currentStreak:0)};
-    const beat=()=>setDoc(seat,{...data,at:stamp()}).catch(stop);
-    void beat();
+    let pending=false,closed=false;
+    const beat=()=>{
+      if(closed||pending||(!call&&document.hidden)||navigator.onLine===false)return;
+      pending=true;
+      void setDoc(seat,{...data,at:stamp()}).catch(e=>{if(!closed)stop(e)}).finally(()=>{pending=false});
+    };
+    beat();
     const timer=setInterval(beat,45000);
-    return ()=>clearInterval(timer);
-  },[call,busy,shared,clock?.total,privateError,visible]);
-  useEffect(()=>()=>{void deleteDoc(seat).catch(()=>{})},[base]);
+    document.addEventListener('visibilitychange',beat);
+    window.addEventListener('online',beat);
+    return ()=>{
+      closed=true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange',beat);
+      window.removeEventListener('online',beat);
+    };
+  },[call,busy,shared,clock?.total,privateError,visible,multiplayer,me.handle]);
+  useEffect(()=>()=>{if(multiplayer)void deleteDoc(seat).catch(()=>{})},[base,multiplayer]);
   useEffect(()=>{
     if(mine && (!seconds||roundOver))void endFocus();
   },[mine,seconds===0,roundOver]);
-  if(privateError)return <button onClick={back}>Connection interrupted · Back to groups</button>;
+  if(privateError)return <button onClick={back}>Group sync paused · Back to groups</button>;
   return <section className="library">
     <button onClick={back}>‹ All groups</button>
     <h2>{g.title}</h2>
@@ -185,9 +204,9 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
         <button onClick={()=>run(()=>addDoc(collection(db,'studyReports'),{by:me.uid,target:p.id,reason:'Group conduct '+g.id,at:stamp()}),'Report sent')}>Report</button>
       </div>}
     </details>)}
-    <details><summary>Members & privacy</summary>
+    <details onToggle={e=>manageOpen(e.currentTarget.open)}><summary>Members & privacy</summary>
       {host&&<>
-        <Access base={base} group={g} run={run} fail={stop} friends={friends}/>
+        {manage&&<Access base={base} group={g} run={run} fail={stop} friends={friends}/>}
         <button onClick={()=>run(()=>updateDoc(ref(base),{locked:!g.locked}))}>{g.locked?'Unlock additions':'Lock additions'}</button>
         {friends.filter(f=>!g.members.includes(f.friendUid)&&!g.locked&&g.members.length<12).map(f=>
           <button key={f.id} onClick={()=>run(()=>updateDoc(ref(base),{members:arrayUnion(f.friendUid),added:f.friendUid}))}>＋ Add @{f.friendUsername}</button>)}

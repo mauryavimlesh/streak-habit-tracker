@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useAuth } from '../lib/AuthContext';
-import { getUserHabits, getHabitLogs, readLocalHabits, readLocalLogs } from '../lib/habitService';
+import { readLocalHabits, readLocalLogs } from '../lib/habitService';
 import { readLocalTasks } from '../lib/taskService';
 import { readLocalGoals } from '../lib/goalService';
 import { getLocalActivities } from '../lib/activityService';
@@ -32,7 +32,7 @@ export function HabitNotificationEngine() {
   const [toneDisplayName, setToneDisplayName] = useState<string>('STREAK Pulse');
 
   const triggeredMinuteRef = useRef<Set<string>>(new Set());
-  const habitsCheckedRef = useRef(false);
+
 
   // 1. Register Service Worker on mount
   useEffect(() => {
@@ -175,8 +175,11 @@ export function HabitNotificationEngine() {
 
     const checkHabits = async () => {
       try {
-        const habits = await getUserHabits(userId);
-        const logs = await getHabitLogs(userId);
+        // Reminder ticks must never refetch the account's full history.
+        const local = userId === 'local';
+        const habits = readLocalHabits().filter(h => local ? !h.userId || ['local','guest'].includes(h.userId) : h.userId === userId);
+        if (!habits.some(h => h.reminderTime && !h.archived)) return;
+        const logs = readLocalLogs().filter(l => local ? !l.userId || ['local','guest'].includes(l.userId) : l.userId === userId);
         const todayStr = format(new Date(), 'yyyy-MM-dd');
 
         for (const habit of habits) {
@@ -219,10 +222,7 @@ export function HabitNotificationEngine() {
       }
     };
 
-    if (!habitsCheckedRef.current) {
-      checkHabits();
-      habitsCheckedRef.current = true;
-    }
+    void checkHabits();
 
     const intervalId = setInterval(checkHabits, 5 * 60 * 1000);
     return () => clearInterval(intervalId);

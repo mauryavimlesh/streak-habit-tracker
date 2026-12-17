@@ -47,6 +47,9 @@ export default function Social() {
   const [selected, pick] = useState<Row | null>(null);
   const [matches, show] = useState<PublicUserProfile[]>([]);
   const [searching, wait] = useState(false);
+  const [classic,showClassic]=useState(false);
+  const [summary,showSummary]=useState(false);
+  const [quota,setQuota]=useState(false);
   const [busy, work] = useState(false);
   const [notice, say] = useState('');
   const [issue, warn] = useState('');
@@ -61,6 +64,11 @@ export default function Social() {
   });
   const fail = (e: any) => {
     if (e?.name === 'AbortError') return;
+    if (String(e?.code).split('/').pop()==='resource-exhausted') {
+      setQuota(true);
+      warn('Cloud usage limit reached. Group sync is paused until capacity returns.');
+      return;
+    }
     warn(
       e?.code === 'permission-denied'
         ? 'Cloud access denied. Check your account and the deployed Firestore rules.'
@@ -69,6 +77,7 @@ export default function Social() {
           : e?.message || 'Please try again.',
     );
   };
+  useEffect(()=>{showClassic(false);showSummary(false)},[tab,solo,room]);
   const inFlight = React.useRef(false);
   const run: Run = async (fn, success) => {
     if (inFlight.current) return;
@@ -86,7 +95,10 @@ export default function Social() {
       work(false);
     }
   };
-  const uid = me.uid;
+  const localOnly=solo && !room && q.get('local')==='1';
+  const uid = localOnly ? '' : me.uid;
+  const friendsTab=!solo && tab==='friends';
+  const needRequests=!solo && (friendsTab || panel==='search');
   const [limited, setLimited] = useState(false);
   const cloudError = (error: any) => {
     if (error.code === 'permission-denied') setLimited(true);
@@ -96,9 +108,9 @@ export default function Social() {
   const friendStats=useRecord(panel==='friend' && selected?.friendUid ? 'focusScores/'+selected.friendUid : '',fail);
   const mine = useRecord(uid ? 'focusScores/' + uid : '', cloudError);
   const friends = useRows(uid && !solo ? 'friends' : '', fail, where('userId', '==', uid));
-  const incoming = useRows(uid && !solo ? 'friend_requests' : '', fail, where('receiverUid', '==', uid));
-  const outgoing = useRows(uid && !solo ? 'friend_requests' : '', fail, where('senderUid', '==', uid));
-  const signals = useRows(uid && !solo ? 'studySignals' : '', cloudError, where('to', '==', uid));
+  const incoming = useRows(uid && needRequests ? 'friend_requests' : '', fail, where('receiverUid', '==', uid));
+  const outgoing = useRows(uid && needRequests ? 'friend_requests' : '', fail, where('senderUid', '==', uid));
+  const signals = useRows(uid && friendsTab ? 'studySignals' : '', cloudError, where('to', '==', uid));
   const blocks = useRows(uid && !solo ? 'users/' + uid + '/blocked' : '', fail);
   const lastRoom = localStorage.getItem('room:' + uid) || '';
   const sharedId = !limited && !solo && tab === 'friends' && codeValid(lastRoom) ? lastRoom : '';
@@ -241,13 +253,15 @@ export default function Social() {
         <h1>Study room</h1>
       </header>}
       {!panel && feedback}
+      {localOnly&&<p role="status">Device-only timer · No cloud history or XP</p>}
+      {quota && !localOnly && <button onClick={()=>nav('/focus?local=1')}>Use a device-only timer · no cloud credit</button>}
       {limited && (
         <p role="status">Classic rooms and rankings are unavailable. You can still focus on this device.</p>
       )}
       {limited && room ? <button onClick={() => nav('/focus')}>Start a local timer</button> : solo || room ? (
         <>
-          <Session key={room || 'solo'} id={room} {...common} me={limited ? {uid:'',handle:''} : me} />
-          {solo && uid && !limited && <Summary {...common} />}
+          <Session key={localOnly?'local':room || 'solo'} id={room} {...common} me={limited || localOnly ? {uid:'',handle:''} : me} />
+          {solo && uid && !limited && <details onToggle={e=>showSummary(e.currentTarget.open)}><summary>My focus history</summary>{summary&&<Summary {...common} />}</details>}
           {solo && !limited && (
             <button onClick={() => go('rooms')}>
               Study with friends <ArrowRight />
@@ -326,7 +340,7 @@ export default function Social() {
                 </span>
                 <ArrowRight />
               </button>
-              <Summary {...common} />
+              <details onToggle={e=>showSummary(e.currentTarget.open)}><summary>My focus history</summary>{summary&&<Summary {...common} />}</details>
               {blocks.map((b) => (
                 <div className="row" key={b.id}>
                   <span>@{b.handle}</span>
@@ -340,7 +354,7 @@ export default function Social() {
           {limited && ['rooms','rankings'].includes(tab) && <button onClick={() => nav('/focus')}>Open solo focus</button>}
           {tab === 'rooms' && <>
             <Library key={uid} {...common} blocked={blocked}/>
-            {!limited&&<details><summary>Classic study rooms</summary><RoomList {...common}/></details>}
+            {!limited&&<details onToggle={e=>showClassic(e.currentTarget.open)}><summary>Classic study rooms</summary>{classic&&<RoomList {...common}/>}</details>}
           </>}
           {!limited && tab === 'rankings' && <Board {...common} friends={visibleFriends} blocked={blocked} />}
           {tab === 'challenges' && (
