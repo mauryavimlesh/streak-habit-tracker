@@ -105,6 +105,7 @@ function updateGuestNamespaceField(field: 'habits' | 'habitLogs', value: any) {
     const raw = localStorage.getItem(GUEST_DATA_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      if (value.some((record: {userId?: string}) => !isGuestRecord(record.userId))) return;
       parsed[field] = value;
       parsed.updatedAt = new Date().toISOString();
       localStorage.setItem(GUEST_DATA_KEY, JSON.stringify(parsed));
@@ -227,6 +228,7 @@ export const createHabit = async (habitData: Omit<Habit, 'id' | 'createdAt' | 'u
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      clearHabitCaches();
       return stableId;
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, 'habits');
@@ -237,6 +239,8 @@ export const createHabit = async (habitData: Omit<Habit, 'id' | 'createdAt' | 'u
   return stableId;
 };
 
+let habitsOwner = '';
+let logsOwner = '';
 let habitsMemoryCache: Habit[] | null = null;
 let habitsCacheTimestamp = 0;
 const CACHE_TTL = 5 * 60 * 1000;
@@ -253,7 +257,7 @@ export const getUserHabits = async (userId: string, force = false): Promise<Habi
     return deduplicateHabits(local);
   }
 
-  if (!force && habitsMemoryCache && Date.now() - habitsCacheTimestamp < CACHE_TTL) {
+  if (!force && habitsOwner === userId && habitsMemoryCache && Date.now() - habitsCacheTimestamp < CACHE_TTL) {
     return habitsMemoryCache;
   }
 
@@ -267,46 +271,25 @@ export const getUserHabits = async (userId: string, force = false): Promise<Habi
     const snapshot = await getDocs(q);
     const rawFirestoreHabits = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Habit));
 
-    // Deduplicate by habit name (case-insensitive)
-    const seenNames = new Map<string, string>(); // nameKey -> primaryDocId
-    const duplicateDocIdsToDelete: string[] = [];
-    const firestoreHabits: Habit[] = [];
-
-    for (const h of rawFirestoreHabits) {
-      if (!h || !h.name) continue;
-      const nameKey = h.name.trim().toLowerCase();
-      if (seenNames.has(nameKey)) {
-        if (h.id) duplicateDocIdsToDelete.push(h.id);
-      } else {
-        if (h.id) seenNames.set(nameKey, h.id);
-        firestoreHabits.push(h);
-      }
-    }
-
-    if (duplicateDocIdsToDelete.length > 0) {
-      duplicateDocIdsToDelete.forEach(async (id) => {
-        try {
-          await deleteDoc(doc(db, 'habits', id));
-        } catch {
-          // ignore background cleanup error
-        }
-      });
-    }
-
+    // Reading a dashboard must never delete or overwrite another account's data.
+    if (!isCloudSyncableUser(userId)) return [];
+    const firestoreHabits = deduplicateHabits(rawFirestoreHabits);
+    habitsOwner = userId;
+    habitsMemoryCache = null;
     if (firestoreHabits.length > 0) {
       // Clean, single-source-of-truth habits from Firestore
       const clean = deduplicateHabits(firestoreHabits);
-      saveLocalHabits(clean);
       localStorage.setItem(`streak_habits_initialized_${userId}`, 'true');
       habitsMemoryCache = clean;
       habitsCacheTimestamp = Date.now();
+      saveLocalHabits(clean);
       return clean;
     } else {
       const isInitialized = localStorage.getItem(`streak_habits_initialized_${userId}`);
       if (isInitialized) {
-        saveLocalHabits([]);
         habitsMemoryCache = [];
         habitsCacheTimestamp = Date.now();
+        saveLocalHabits([]);
         return [];
       }
       return deduplicateHabits(local);
@@ -396,6 +379,7 @@ export const updateHabit = async (habitId: string, updates: Partial<Habit>) => {
     }
   }
   
+  clearHabitCaches();
   if (updates.name || updates.category || updates.frequencyType) {
     trackHabitEdited(updates.category);
   }
@@ -531,7 +515,8 @@ export const logHabit = async (logData: Omit<HabitLog, 'id' | 'createdAt' | 'upd
     l => l.habitId === logData.habitId && l.date === logData.date
   );
 
-  const previousStatus = existingIdx !== -1 ? localLogs[existingIdx].status : null;
+  const previous = localLogs[existingIdx];
+  const previousStatus = previous?.status ?? null;
 
   const completedAt = isNowCompleted
     ? (logData.completedAt || (existingIdx !== -1 ? localLogs[existingIdx].completedAt : undefined) || new Date().toISOString())
@@ -555,6 +540,7 @@ export const logHabit = async (logData: Omit<HabitLog, 'id' | 'createdAt' | 'upd
     localLogs.unshift(updatedLog);
   }
   saveLocalLogs(localLogs);
+  habitLogsMemoryCache = null;
 
   const wasCompleted = previousStatus === 'completed';
 
@@ -620,6 +606,7 @@ export const logHabit = async (logData: Omit<HabitLog, 'id' | 'createdAt' | 'upd
       if (!snapshot.empty) {
         const existingDoc = snapshot.docs[0];
         await updateDoc(doc(db, 'habit_logs', existingDoc.id), payload);
+        habitLogsMemoryCache = null;
         return existingDoc.id;
       }
 
@@ -627,8 +614,20 @@ export const logHabit = async (logData: Omit<HabitLog, 'id' | 'createdAt' | 'upd
         ...payload,
         createdAt: serverTimestamp(),
       });
+      habitLogsMemoryCache = null;
       return docRef.id;
     } catch (error) {
+      // Revert only this optimistic record, keeping newer edits and other habits.
+      const latest = readLocalLogs();
+      const index = latest.findIndex(l => l.habitId === updatedLog.habitId &&
+        l.userId === updatedLog.userId && l.date === updatedLog.date &&
+        l.updatedAt === updatedLog.updatedAt && l.progressValue === updatedLog.progressValue);
+      if (index !== -1) {
+        if (previous) latest[index] = previous;
+        else latest.splice(index, 1);
+        saveLocalLogs(latest);
+      }
+      habitLogsMemoryCache = null;
       handleFirestoreError(error, OperationType.WRITE, 'habit_logs');
     }
   }
@@ -732,7 +731,7 @@ export const getHabitLogs = async (userId: string, startDate?: string, endDate?:
     return logs.sort((a, b) => b.date.localeCompare(a.date));
   }
 
-  if (!force && habitLogsMemoryCache && Date.now() - logsCacheTimestamp < CACHE_TTL) {
+  if (!force && logsOwner === userId && habitLogsMemoryCache && Date.now() - logsCacheTimestamp < CACHE_TTL) {
     let logs = habitLogsMemoryCache;
     if (startDate) logs = logs.filter(l => l.date >= startDate);
     if (endDate) logs = logs.filter(l => l.date <= endDate);
@@ -747,32 +746,18 @@ export const getHabitLogs = async (userId: string, startDate?: string, endDate?:
     
     logFirestoreRead('habitService:getHabitLogs', `habit_logs (userId: ${userId})`);
     const snapshot = await getDocs(q);
-    let logs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as HabitLog));
-    
-    if (startDate) {
-      logs = logs.filter(l => l.date >= startDate);
-    }
-    if (endDate) {
-      logs = logs.filter(l => l.date <= endDate);
-    }
-    
-    // Merge local logs
-    const map = new Map<string, HabitLog>();
-    logs.forEach(l => map.set(l.id || (l.habitId + '_' + l.date), l));
-    local.forEach(l => {
-      const key = l.id || (l.habitId + '_' + l.date);
-      if (!map.has(key)) {
-        if ((!startDate || l.date >= startDate) && (!endDate || l.date <= endDate)) {
-          map.set(key, l);
-        }
-      }
-    });
-    const merged = Array.from(map.values());
-    saveLocalLogs(merged);
+    if (!isCloudSyncableUser(userId)) return [];
+    const logs = snapshot.docs.map(d => ({ ...d.data(), id: d.id } as HabitLog));
+    // Firestore IDs and local IDs differ. Count a habit-day only once, and
+    // never replace the full cache with a caller's date-filtered subset.
+    const remoteDays = new Set(logs.map(l => JSON.stringify([l.habitId,l.date])));
+    const pending = local.filter(l => l.userId === userId && !remoteDays.has(JSON.stringify([l.habitId,l.date])));
+    const merged = [...logs, ...pending].sort((a,b) => b.date.localeCompare(a.date));
+    logsOwner = userId;
     habitLogsMemoryCache = merged;
     logsCacheTimestamp = Date.now();
-    
-    return merged.sort((a, b) => b.date.localeCompare(a.date));
+    saveLocalLogs(merged);
+    return merged.filter(l => (!startDate || l.date >= startDate) && (!endDate || l.date <= endDate));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'habit_logs');
     return [];
@@ -1062,3 +1047,4 @@ export async function toggleHabitSharedStatus(habitId: string, isShared: boolean
     }
   }
 }
+

@@ -1,3 +1,4 @@
+import { isGuestRecord } from '../../lib/authUtils';
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router';
 import {
@@ -39,6 +40,7 @@ export default function CreateHabit() {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const editId = searchParams.get('edit');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [initialLoading, setInitialLoading] = useState(!!editId);
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -64,9 +66,15 @@ export default function CreateHabit() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (editId && user) {
-      getUserHabits(user.uid).then((habits) => {
-        const habit = habits.find((h) => h.id === editId);
+    if (editId) {
+      let disposed = false;
+      setInitialLoading(true);
+      setLoadFailed(false);
+      getUserHabits(user?.uid || 'guest').then((habits) => {
+        if (disposed) return;
+        const habit = habits.find(h => h.id === editId &&
+          (user ? h.userId === user.uid : isGuestRecord(h.userId)));
+        if (!habit) throw new Error('Habit unavailable');
         if (habit) {
           setName(habit.name || '');
           setDescription(habit.description || '');
@@ -111,10 +119,14 @@ export default function CreateHabit() {
             setHabitReminders([initialItem]);
           }
         }
-        setInitialLoading(false);
+      }).catch(() => {
+        if (!disposed) setLoadFailed(true);
+      }).finally(() => {
+        if (!disposed) setInitialLoading(false);
       });
+      return () => { disposed = true; };
     }
-  }, [editId, user]);
+  }, [editId, user?.uid]);
 
   const handleOpenNewAlarm = () => {
     triggerHaptic('tap');
@@ -211,6 +223,10 @@ export default function CreateHabit() {
       const finalTargetVal = targetType === 'binary' ? 1 : Math.max(1, targetValue);
       const finalUnit = targetType === 'binary' ? 'times' : (targetUnit.trim() || 'times');
 
+      if (finalMinTarget > finalTargetVal) {
+        setError('Minimum target cannot exceed the daily goal.');
+        return;
+      }
       if (editId) {
         await updateHabit(editId, {
           name: name.trim(),
@@ -310,7 +326,7 @@ export default function CreateHabit() {
       navigate(-1);
     } catch (err: any) {
       console.error('Failed to save habit:', err);
-      setError(err?.message || 'Failed to save habit. Please check your inputs and try again.');
+      setError('Failed to save habit. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -323,6 +339,13 @@ export default function CreateHabit() {
     const found = BUILT_IN_TONES.find((t) => t.id === rem.soundTone);
     return found ? found.name : 'STREAK Pulse';
   };
+
+  if (loadFailed) {
+    return <main className="min-h-screen bg-black text-white p-6">
+      <p role="alert">Couldn’t open this habit. Check your account and connection.</p>
+      <button className="mt-5 rounded-full px-5 py-3 bg-orange-500 text-black" onClick={() => navigate('/')}>Back to habits</button>
+    </main>;
+  }
 
   if (initialLoading) {
     return (
@@ -773,3 +796,4 @@ export default function CreateHabit() {
     </div>
   );
 }
+

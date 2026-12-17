@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../lib/AuthContext';
 import { Plus, Dumbbell, Droplets, Moon, Lightbulb, Check, Flame, Activity, Clock, CheckCircle2, Calendar as CalendarIcon, RefreshCw, Snowflake, Zap } from 'lucide-react';
-import { useNavigate } from 'react-router';
-import { getUserHabits, getHabitLogs, logHabit, seedDefaultHabits, Habit, HabitLog, deleteHabit, readLocalHabits, readLocalLogs, deduplicateHabits } from '../lib/habitService';
+import { HabitDashboard } from '../premium/HabitDashboard';
+import { useSearchParams, useNavigate } from 'react-router';
+import { getUserHabits, getHabitLogs, logHabit, seedDefaultHabits, Habit, HabitLog, deleteHabit, saveLocalHabits, readLocalHabits, readLocalLogs, deduplicateHabits } from '../lib/habitService';
 import { TaskItem, subscribeToTasks, toggleTaskComplete, deleteTask, readLocalTasks, deduplicateTasks } from '../lib/taskService';
 import { getUserActivities, Activity as FocusActivity, getLocalActivities } from '../lib/activityService';
 import { getUserGoals, Goal, readLocalGoals, logDailyGoalProgressQuick, getTodayGoalProgress, calculateGoalStreak } from '../lib/goalService';
@@ -89,6 +90,7 @@ const DEFAULT_HABITS: Habit[] = [
 export default function Home() {
   const { profile, user, isGuest } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   // useTimer removed to prevent global rerenders
 
   // Prefer user's real or guest name
@@ -104,7 +106,7 @@ export default function Home() {
 
   const [habits, setHabits] = useState<Habit[]>(() => {
     const local = deduplicateHabits(readLocalHabits());
-    return local.length > 0 ? local : DEFAULT_HABITS;
+    return local;
   });
   const [logs, setLogs] = useState<HabitLog[]>(() => readLocalLogs());
   const [todayTasks, setTodayTasks] = useState<TaskItem[]>(() => {
@@ -167,7 +169,7 @@ export default function Home() {
     const today = getTodayDateKey();
     const progressMap: Record<string, number> = {
       'default-1': 0,
-      'default-2': 1,
+      'default-2': 0,
       'default-3': 0,
     };
     initialLogs.forEach((l) => {
@@ -241,7 +243,9 @@ export default function Home() {
   const loadData = async () => {
     if (!user) {
       const localHabits = readLocalHabits();
-      const habitsToUse = localHabits.length > 0 ? localHabits : DEFAULT_HABITS;
+      const firstVisit = !localHabits.length && localStorage.getItem('streak_habits_v1') === null;
+      const habitsToUse = firstVisit ? DEFAULT_HABITS.map(h=>({...h,userId:'guest'})) : localHabits;
+      if (firstVisit) saveLocalHabits(habitsToUse);
       setHabits(habitsToUse);
       const localLogs = readLocalLogs();
       setLogs(localLogs);
@@ -257,7 +261,7 @@ export default function Home() {
             : (l.status === 'completed' ? target : 0);
         }
       });
-      setLocalProgress((prev) => ({ ...prev, ...progressMap }));
+      setLocalProgress(progressMap);
       setIsLoading(false);
       return;
     }
@@ -268,22 +272,12 @@ export default function Home() {
     try {
       const todayString = getTodayDateKey();
 
-      const habitsFetchPromise = Promise.all([
+      const [fetchedHabits, fetchedLogs] = await Promise.all([
         getUserHabits(user.uid),
         getHabitLogs(user.uid),
       ]);
-      const timeoutPromise = new Promise<[Habit[], HabitLog[]]>((resolve) =>
-        setTimeout(() => resolve([[], []]), 3000)
-      );
-
-      const [fetchedHabits, fetchedLogs] = await Promise.race([
-        habitsFetchPromise,
-        timeoutPromise,
-      ]);
-
-      if (fetchedLogs.length > 0) {
-        setLogs(fetchedLogs);
-      }
+      if (todayString !== getTodayDateKey()) return;
+      setLogs(fetchedLogs);
       if (fetchedHabits.length > 0) {
         setHabits(fetchedHabits);
         const progressMap: Record<string, number> = {};
@@ -300,8 +294,8 @@ export default function Home() {
             }
           }
         });
-        setLocalProgress((prev) => ({ ...prev, ...progressMap }));
-        setHabitNotes((prev) => ({ ...prev, ...noteMap }));
+        setLocalProgress(progressMap);
+        setHabitNotes(noteMap);
       } else if (habits.length === 0) {
         const isInit = localStorage.getItem(`streak_habits_initialized_${user.uid}`);
         if (!isInit) {
@@ -321,7 +315,7 @@ export default function Home() {
     fetchExtraData();
     loadData();
 
-    const onHabitsUpdated = () => loadData();
+    const onHabitsUpdated = () => setHabits(readLocalHabits());
     const onSleepUpdated = () => loadData();
     const onGoalsUpdated = () => fetchExtraData();
 
@@ -335,6 +329,16 @@ export default function Home() {
       window.removeEventListener('streak_goals_updated', onGoalsUpdated);
     };
   }, [user?.uid]);
+
+  // Reset cached progress even when the next day has no log yet.
+  const loadedDay = React.useRef(todayStr);
+  useEffect(() => {
+    if (loadedDay.current === todayStr) return;
+    loadedDay.current = todayStr;
+    setLocalProgress({});
+    setHabitNotes({});
+    void loadData();
+  }, [todayStr]);
 
   // Derived stats for share card
   const totalStudyMinutes = activities.reduce((acc, a) => acc + (a.durationMinutes || 0) + Math.floor((a.durationSeconds || 0)/60), 0);
@@ -361,7 +365,7 @@ export default function Home() {
     return currentVal >= minimum;
   };
 
-  const displayedHabits = !user ? (habits.length > 0 ? habits : DEFAULT_HABITS) : habits;
+  const displayedHabits = habits;
   
   const habitNames = new Set(displayedHabits.map(h => h.name.trim().toLowerCase()));
   const uniqueTasks = todayTasks.filter(t => !habitNames.has(t.title.trim().toLowerCase()));
@@ -423,11 +427,11 @@ export default function Home() {
           navigator.vibrate([40, 50, 35]);
         } catch {}
       }
-      confetti({
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) confetti({
         particleCount: 70,
         spread: 60,
         origin: { y: 0.7 },
-        colors: ['var(--app-accent)', '#ffffff', '#22361b']
+        colors: ['#ff902e', '#ffffff', '#ffcc8e']
       });
     } else if (nextVal > current) {
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
@@ -492,6 +496,9 @@ export default function Home() {
       console.error('Failed to log habit:', err);
       // Rollback optimistic state to database truth
       setLocalProgress((prev) => ({ ...prev, [habitId]: current }));
+      setSyncToastMessage('Check-in failed. Try again.');
+      setTimeout(() => setSyncToastMessage(null),3000);
+      return false;
     }
   };
 
@@ -535,7 +542,7 @@ export default function Home() {
     // If currently done, clicking allows resetting to 0
     // If NOT done, clicking "Complete" sets progress to the full target so the configured target has actually been reached!
     const nextVal = isCurrentlyDone ? 0 : target;
-    await handleProgressUpdate(habit, { exact: nextVal });
+    if (await handleProgressUpdate(habit, { exact: nextVal }) === false) return;
 
     if (nextVal >= minimum) {
       onHabitCompleted({
@@ -699,8 +706,21 @@ export default function Home() {
     navigate('/activity');
   };
 
+  if (params.get('view') !== 'dashboard') {
+    return <HabitDashboard habits={displayedHabits.filter(h => !h.archived && h.id)}
+      logs={logs} today={todayStr} streak={globalStreak} progress={localProgress}
+      toggle={handleToggleHabitComplete} message={syncToastMessage}
+      adjust={async (habit,delta) => {
+        const next = Math.max(0,(localProgress[habit.id!] || 0) + delta);
+        const min = habit.minimumTarget ?? habit.targetValue ?? 1;
+        if (await handleProgressUpdate(habit,{exact:next}) !== false && !isHabitCompleted(habit) && next >= min)
+          onHabitCompleted({userId:user?.uid || 'local',habitId:habit.id!,habitName:habit.name,category:habit.category});
+      }}/>;
+  }
+
   return (
     <div className="p-5 max-w-md mx-auto space-y-6">
+      <button onClick={() => navigate('/')}>← Habits</button>
       {/* Header */}
       <header className="flex items-center justify-between pt-3">
         <div className="flex items-center gap-3.5">
@@ -1526,6 +1546,7 @@ export default function Home() {
     </div>
   );
 }
+
 
 
 

@@ -6,21 +6,22 @@ import { db } from '../lib/firebase';
 import { ref } from './cloud';
 export type Run = (job: () => Promise<unknown>, success?: string) => Promise<void>;
 export type Row = Record<string, any> & { id: string };
+const EMPTY: Row[]=[];
 export function useRows(path: string, fail: (error: any) => void, ...filters: QueryConstraint[]) {
-  const [rows, set] = useState<Row[]>([]);
+  const [result, set] = useState<{path:string;rows:Row[]}>();
   useEffect(() => {
-    set([]);
+    set(undefined);
     if (!path) return;
     return onSnapshot(
       query(collection(db, path), ...filters),
-      (snap) => set(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
+      (snap) => set({path,rows:snap.docs.map((d) => ({ ...d.data(), id: d.id }))}),
       fail,
     );
   }, [path]);
-  return rows;
+  return result?.path===path ? result.rows : EMPTY;
 }
 export function useRecord(path: string, fail: (error: any) => void) {
-  const [data, set] = useState<Row | null | undefined>();
+  const [result, set] = useState<{path:string;data:Row|null}>();
   useEffect(() => {
     set(undefined);
     if (!path) return;
@@ -28,12 +29,12 @@ export function useRecord(path: string, fail: (error: any) => void) {
       ref(path),
       { includeMetadataChanges: true },
       (d) => {
-        if (!d.metadata.hasPendingWrites) set(d.exists() ? { ...d.data(), id: d.id } : null);
+        if (!d.metadata.hasPendingWrites) set({path,data:d.exists() ? { ...d.data(), id: d.id } : null});
       },
       fail,
     );
   }, [path]);
-  return data;
+  return result?.path===path ? result.data : undefined;
 }
 export function useTime() {
   const [now, set] = useState(Date.now);

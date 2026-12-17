@@ -10,6 +10,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { changePause, pauseTime, type Pause } from './pause';
 import { MIN, tally } from './core';
 export const ref = (path: string) => doc(db, path);
 export const stamp = serverTimestamp;
@@ -129,15 +130,29 @@ export async function start(me: Identity, id: string, minutes: number, subject: 
   );
   await batch.commit();
 }
+// Keep pause state private and shared across the owner's devices. A stale
+// pause from a previous clock cannot affect the next session.
+export const pausePath = (uid:string) => 'users/' + uid + '/focusState/pause';
+export async function togglePause(uid:string, expected:number) {
+  return runTransaction(db, async tx => {
+    const clock = (await tx.get(clockRef(uid))).data();
+    if (!clock?.started || clock.room || clock.started.toMillis() !== expected)
+      throw Error('This timer has changed.');
+    const target = ref(pausePath(uid));
+    const prior = (await tx.get(target)).data() as Pause | undefined;
+    tx.set(target,changePause(prior,expected,Date.now()));
+  });
+}
 export async function finish(me: Identity, expected: number, stopAt: number) {
   return runTransaction(db, async (tx) => {
     const clock = clockRef(me.uid);
     const c = (await tx.get(clock)).data();
     if (!c?.started || c.started.toMillis() !== expected) throw Error('This timer has already changed.');
+    const paused = c.room ? undefined : (await tx.get(ref(pausePath(me.uid)))).data() as Pause | undefined;
     const now = Date.now();
     const minutes = Math.min(
       c.minutes,
-      Math.max(0, Math.floor((Math.min(stopAt, now) - expected) / MIN)),
+      Math.max(0, Math.floor((Math.min(c.room ? stopAt : now, now) - expected - pauseTime(paused,expected,now)) / MIN)),
     );
     const p = c.room ? person(c.room, me.uid) : null;
     const room = c.room ? (await tx.get(roomRef(c.room))).data() : null;

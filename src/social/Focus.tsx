@@ -1,9 +1,11 @@
+import { StreakFocusView } from '../premium/StreakFocusView';
+import { changePause, pauseTime, type Pause } from './pause';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { deleteDoc, updateDoc, where, limit } from 'firebase/firestore';
-import { ArrowUpRight, Headphones, Play, Plus, Share2, Youtube } from 'lucide-react';
+import { ArrowUpRight, Headphones, Square, Play, Plus, Share2, Youtube } from 'lucide-react';
 import { codeValid, duration, displayTime, MIN, videoId } from './core';
-import { Identity, createRoom, finish, join, person, roomRef, stamp, start } from './cloud';
+import { Identity, createRoom, finish, join, person, roomRef, stamp, start, pausePath, togglePause } from './cloud';
 import { Drawer, Share, Row, Run, useRecord, useRows, useTime, Avatar } from './ui';
 
 export type Props = {
@@ -157,7 +159,7 @@ export function RoomList({ me, run, fail, challenge = false }: Props & { challen
     </>
   );
 }
-function Sound() {
+function Sound({ room }: { room: boolean }) {
   const audio = useRef<AudioContext | null>(null);
   const [sound, set] = useState('');
   useEffect(
@@ -198,7 +200,7 @@ function Sound() {
       <Headphones />
       <select aria-label="Ambient sound" value={sound} onChange={(e) => play(e.target.value)}>
         <option value="">Quiet library</option>
-        <option>Soft rain</option>
+        {room && <option>Soft rain</option>}
         <option>Brown noise</option>
       </select>
     </div>
@@ -275,8 +277,11 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
   const member = useRecord(id ? 'studyRooms/' + id + '/people/' + me.uid : '', fail);
   const people = useRows(id && member ? 'studyRooms/' + id + '/people' : '', fail);
   const here = people.filter((p) => now - (p.seen?.toMillis() || 0) < 95000);
-  const [mins, select] = useState(25);
-  const [task, edit] = useState('');
+  const [mins, select] = useState(() => !me.uid && localStorage.getItem('guest-clock') ? Number(localStorage.getItem('guest-length')) || 25 : 25);
+  const [task, edit] = useState(() => !me.uid && localStorage.getItem('guest-clock') ? localStorage.getItem('guest-subject') || 'Solo focus' : 'Physics');
+  const [options, settings] = useState(false);
+  const [raining,rain] = useState(false);
+  const videoInput = useRef<HTMLInputElement>(null);
   const [url, link] = useState('');
   const [immersive, expand] = useState(false);
   const [share, set] = useState(false);
@@ -284,17 +289,32 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
   const [breakEnd, rest] = useState(0);
   const [solo, setSolo] = useState(() => Number(localStorage.getItem('guest-clock') || 0));
   const guest = !me.uid;
+  const pausedDoc = useRecord(!guest && !id ? pausePath(me.uid) : '',fail);
+  const [localPause,setLocalPause] = useState<Pause>(() => {
+    try { return JSON.parse(localStorage.getItem('guest-pause') || 'null'); } catch { return null; }
+  });
   const host = room?.host === me.uid;
   const began = room?.started?.toMillis() || 0;
   const startAt = clock?.started?.toMillis() || 0;
   const active = !!startAt && clock?.room === id;
+  const sessionId = guest ? solo : startAt;
+  const pause = guest ? localPause : pausedDoc as unknown as Pause;
+  const paused = !id && pause?.session === sessionId && !!pause?.since;
+  const ready = guest || !!id || pausedDoc !== undefined;
+  const extra = pauseTime(pause,sessionId,now);
+  function flip() {
+    if (!guest) return run(() => togglePause(me.uid,startAt));
+    const next = changePause(localPause,solo,Date.now());
+    localStorage.setItem('guest-pause',JSON.stringify(next));
+    setLocalPause(next);
+  }
   const end = id
     ? active
       ? Math.min(began + room?.minutes * MIN, startAt + clock?.minutes * MIN)
       : began + room?.minutes * MIN
     : guest
-      ? solo
-      : startAt + clock?.minutes * MIN;
+      ? solo + extra
+      : startAt + (clock?.minutes || 0) * MIN + extra;
   const live = !!began && end > now;
   const running = guest ? !!solo : active;
   const progress = useRef(0);
@@ -314,6 +334,10 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
     run(async () => {
       if (guest) {
         localStorage.removeItem('guest-clock');
+        localStorage.removeItem('guest-pause');
+        localStorage.removeItem('guest-length');
+        localStorage.removeItem('guest-subject');
+        setLocalPause(null);
         setSolo(0);
         result(0);
         return;
@@ -322,12 +346,18 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
       result(n);
     });
   useEffect(() => {
-    if (running && end && now >= end + 1200 && progress.current !== (startAt || solo)) {
+    if (ready && !paused && running && end && now >= end + 1200 && progress.current !== (startAt || solo)) {
       progress.current = startAt || solo;
       void stop();
     }
-  }, [running, end, now, startAt, solo]);
-  if (!guest && clock === undefined) return <p>Connecting to your timer…</p>;
+  }, [ready, paused, running, end, now, startAt, solo]);
+  useEffect(() => {
+    if (!id && ready && (guest || clock !== undefined) && new URLSearchParams(location.search).get('video') === '1') {
+      videoInput.current?.scrollIntoView({block:'center'});
+      videoInput.current?.focus({preventScroll:true});
+    }
+  },[id,guest,ready,clock===undefined]);
+  if (!guest && (clock === undefined || !ready)) return <p>Connecting to your timer…</p>;
   if (startAt && !active)
     return (
       <button onClick={() => nav(clock?.room ? '/social?room=' + clock.room : '/focus')}>
@@ -367,6 +397,7 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
       if (guest) {
         const until = Date.now() + mins * MIN;
         localStorage.setItem('guest-clock', String(until));
+        localStorage.setItem('guest-subject', task.trim());
         localStorage.setItem('guest-length', String(mins));
         setSolo(until);
         return;
@@ -379,6 +410,9 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
         !!id && host && !live,
       );
     });
+  const subject = (running && !guest ? clock?.subject : task) || 'Solo focus';
+  const total = (active ? clock?.minutes : mins) * 60;
+  const subjects = Array.from(new Set(['Physics','Mathematics','Chemistry','Reading',subject]));
   return (
     <>
       {id && (
@@ -411,64 +445,39 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
             ))}
         </Drawer>
       )}
-      {!id && !running && (
-        <>
-          <input
-            placeholder="What are you studying?"
-            aria-label="Study subject"
-            maxLength={60}
-            value={task}
-            onChange={(e) => edit(e.target.value)}
-          />
-          <div className="line">
-            {[15, 25, 50, 90].map((n) => (
-              <button key={n} aria-pressed={mins === n} onClick={() => select(n)}>
-                {n}m
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      {!id ? <div className={immersive ? 'immersive panel' : ''}>
+        <StreakFocusView subjects={subjects.map(name=>({id:name,name,icon:name==='Reading'?'book':name==='Mathematics'?'pencil':'atom'}))}
+          selectedSubjectId={subject} onSelectSubject={edit} totalSeconds={total}
+          remainingSeconds={running ? Math.max(0,Math.min(total,Math.ceil((end-now)/1000))) : total}
+          isRunning={running && !paused} hasStarted={running} onStop={stop}
+          onTogglePause={running ? (now>=end ? stop : flip) : begin} onAudioError={fail} onRainToggle={rain}
+          onOpenOptions={()=>settings(true)} onBack={()=>immersive ? expand(false) : nav('/')}/>
+        {options && <Drawer name="Session options" close={()=>settings(false)}>
+          {!running && <>
+            <label>Subject<input maxLength={60} value={task} onChange={e=>edit(e.target.value)} placeholder="What are you studying?" /></label>
+            <h3>Duration</h3>
+            <div className="line">
+              {[15,25,50,90].map(n=><button key={n} aria-pressed={mins===n} onClick={()=>select(n)}>{n}m</button>)}
+            </div>
+          </>}
+          <button onClick={()=>{expand(!immersive); settings(false)}}>{immersive?'Exit focus view':'Focus view'}</button>
+          <button className="primary" onClick={()=>settings(false)}>Done</button>
+        </Drawer>}
+      </div> :
       <section className={'panel scene' + (immersive ? ' immersive' : '')}>
         <button className="text expand" onClick={() => expand(!immersive)}>
           {immersive ? 'Exit focus view' : 'Focus view'}
         </button>
-        {id && (
-          <div className="presence">
-            {here.slice(0, 5).map((p) => (
-              <Avatar key={p.id} name={p.handle} />
-            ))}
-            <small>
-              {here.length} here ·{' '}
-              {people.filter((p) => p.status === 'Focusing' && here.includes(p)).length} focusing
-            </small>
-          </div>
-        )}
-        <Ring
-          ms={running || live ? end - now : (id ? room?.minutes : mins) * MIN}
-          full={
-            (id
-              ? room?.minutes
-              : guest && solo
-                ? Number(localStorage.getItem('guest-length'))
-                : active
-                  ? clock?.minutes
-                  : mins) * MIN
-          }
-        />
-        {running ? (
-          <>
-            {!id && <p>{clock?.subject || task}</p>}
-            <button onClick={stop}>{now >= end ? 'Save session' : 'Finish early'}</button>
-          </>
-        ) : id && !host && !live ? (
-          <p>Waiting for the host to start a round.</p>
-        ) : (
-          <button className="primary" onClick={begin}>
-            <Play />
-            {live ? 'Join timer' : id ? 'Start round' : 'Start focus'}
-          </button>
-        )}
+        <div className="presence">
+          {here.slice(0,5).map(p=><Avatar key={p.id} name={p.handle} />)}
+          <small>{here.length} here · {live ? here.filter(p=>p.status==='Focusing').length : 0} focusing</small>
+        </div>
+        <Ring ms={running || live ? end - now : room?.minutes * MIN} full={room?.minutes * MIN}/>
+        {running ? <button onClick={stop}><Square size={16}/>{now >= end ? 'Save session' : 'Finish early'}</button>
+         : !host && !live ? <p>Waiting for the host to start a round.</p>
+         : <button className="primary" onClick={begin}><Play/>{live ? 'Join timer' : 'Start round'}</button>}
+      </section>}
+      <div style={{textAlign:'center'}}>
         {guest ? (
           <p>Local timer · No Focus XP is recorded.</p>
         ) : (
@@ -485,7 +494,7 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
             </button>
           </div>
         )}
-      </section>
+      </div>
       {id && member && (
         <>
           <div className="line">
@@ -508,11 +517,11 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
           <Members people={people} goal={room?.goal} now={now} />
         </>
       )}
-      <Sound />
+      {!raining && <Sound room={!!id} />}
       {!id && (
         <>
           <input
-            aria-label="YouTube link"
+            ref={videoInput} aria-label="YouTube link"
             placeholder="Paste YouTube live or video URL"
             value={url}
             onChange={(e) => link(e.target.value)}
