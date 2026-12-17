@@ -41,12 +41,14 @@ export function Library(props:Props){
     <p>Private groups · up to 12 people. Join to share your handle and study status. Camera and mic stay off.</p>
     <RequestAccess me={me} run={run} groups={groups}/>
     {groups.map(g=><button key={g.id} className="lib-row" onClick={()=>select(g.id)}>
-      <span>{g.title}<small>{g.mode} · {g.members.length} members {g.video?'· YouTube':''}</small></span>Join →</button>)}
+      <span>{g.title}<small>{g.mode} · {g.members.length} members {g.video?'· YouTube':''}</small></span><span>Join<small>Without video</small></span></button>)}
     <details open={!groups.length}><summary>＋ Create a private library</summary>
       <input placeholder="Group name" aria-label="Group name" maxLength={48} value={title} onChange={e=>name(e.target.value)}/>
       <div className="lib-actions">{modes.map(m=><button key={m} aria-pressed={m===mode} onClick={()=>choose(m)}>{m}</button>)}</div>
+      <details><summary>Add YouTube video (optional)</summary>
       <input placeholder="YouTube live or video link (optional)" aria-label="YouTube URL" value={url} onChange={e=>change(e.target.value)}/>
-      {video===null&&<p>Enter a valid HTTPS YouTube link.</p>}
+      </details>
+      {video===null&&<p>Enter a valid YouTube link or clear it to continue without video.</p>}
       <button className="primary" disabled={!title.trim()||video===null} onClick={()=>run(async()=>{
         const d=await addDoc(collection(db,'connectGroups'),{title:title.trim(),video,mode,host:me.uid,members:[me.uid],locked:false,added:'',at:stamp()});
         select(d.id); name('');change('');
@@ -77,6 +79,8 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   const synced=roundAt(board.find(b=>b.id==='round')?.at?.toMillis(),now);
   const [joined,setJoined]=useState(0);
   const [selectedDesk,desk]=useState('');
+  const chatTitle=React.useRef<HTMLHeadingElement>(null);
+  const [media,setMedia]=useState(false);
   const [visible,setVisible]=useState(true);
   const here=activeSeats<Row>(seats,g.members,blocked,now);
   
@@ -112,10 +116,50 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   return <section className="library">
     <button onClick={back}>‹ All groups</button>
     <h2>{g.title}</h2>
-    <MeetStudy key={me.uid} me={me} group={g} chat={chat} blocked={blocked} active={!!call}/>
+
     <small>{host?'You own this group. Add friends in Members & privacy.':'Your stats start private.'}</small>
     <p>{g.mode} · {here.length} here · {g.members.length}/12 members</p>
     <small>Joining shares your handle and focus status. Members can read group history, including after joining later.</small>
+    {!!recap&&<article role="status">{recap}</article>}
+    <div className="lib-actions">
+      <button className="primary" disabled={!!running&&!mine} onClick={()=>mine?endFocus():run(async()=>{setJoined(0);showRecap('');await start(me,'',g.mode==='Pomodoro'?25:50,subject)})}>
+        {mine?'Stop · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):running?'Timer active elsewhere':'Start focus · '+(g.mode==='Pomodoro'?25:50)+' min'}</button>
+      <button disabled={!visible} aria-pressed={shared} onClick={()=>share(!shared)}>{shared?'Hide stats':'Share stats'}</button>
+    </div>
+    <small>Sharing shows lifetime focus time and your habit streak. Your timer keeps running if you leave.</small>
+    <div className="lib-actions">
+      <button onClick={()=>{chatTitle.current?.focus({preventScroll:true});chatTitle.current?.scrollIntoView({block:'center'})}}>Group chat</button>
+      <button aria-expanded={media} onClick={()=>{
+        if(media){dial('');play('')}
+        setMedia(!media)
+      }}>{media?'Back to study only':'Calls & video'}</button>
+    </div>
+    {!media&&<small role="status">Study only · No camera or mic needed. Start focus to log your time.</small>}
+    {media&&<>
+    <MeetStudy key={me.uid} me={me} group={g} chat={chat} blocked={blocked} active={!!call}/>
+    {!call&&g.mode==='Discussion'&&<button aria-pressed={quiet} onClick={()=>setQuiet(!quiet)}>{quiet?'Audio only · low data':'Use low data · audio only'}</button>}
+    {visible&&(call?<Call base={base} uid={me.uid} call={call} seats={here} silent={g.mode!=='Discussion'} leave={()=>dial('')}/>:
+      <details><summary>Join library call</summary>
+      <p>Mic and camera start off. Direct calls may reveal your IP to peers. Only join with trusted friends. Others can record externally.</p>
+      {typeof RTCPeerConnection==='function' && typeof crypto.randomUUID==='function' ?
+        <button onClick={()=>dial(callId(crypto.randomUUID(),quiet))}>Join with devices off</button> : <p>Calls need a supported browser. Chat remains available.</p>}</details>)}
+    <details><summary>Watch together · {saved.length} saved</summary>
+    <small>Saved videos stay on this device. Join at the group position for recorded videos. Livestream timing depends on YouTube.</small>
+    {g.video&&<button onClick={()=>{
+      const items=saved.includes(g.video)?saved.filter(id=>id!==g.video):[g.video,...saved].slice(0,25);
+      localStorage.setItem('watch:'+me.uid,JSON.stringify(items));save(items);
+    }}>{saved.includes(g.video)?'Unsave video':'Save video'}</button>}
+    {saved.map(id=><div className="lib-actions" key={id}>
+      <a href={'https://youtu.be/'+id} rel="noreferrer" target="_blank">{id} ↗</a>
+      {host&&<button onClick={()=>run(()=>updateDoc(ref(base),{video:id}))}>Use in group</button>}
+      <button onClick={()=>{const items=saved.filter(i=>i!==id);localStorage.setItem('watch:'+me.uid,JSON.stringify(items));save(items)}}>Remove</button>
+    </div>)}
+    {manager&&g.video&&<button onClick={()=>run(()=>setDoc(ref(base+'/board/watch'),{body:g.video,at:stamp()}))}>Start group playback clock</button>}
+    {watch&&<button onClick={()=>{seek(watchOffset(watch.at?.toMillis(),now));play(g.video)}}>Sync to group position</button>}
+    </details>
+    {g.video&&<a href={'https://www.youtube.com/watch?v='+g.video} rel="noopener noreferrer" target="_blank">Open on YouTube ↗</a>}
+    {g.video&&(playing===g.video?<iframe style={{width:'100%',aspectRatio:'16/9'}} title="Study with me" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" src={'https://www.youtube-nocookie.com/embed/'+g.video+'?playsinline=1&start='+offset}/>:<button onClick={()=>{seek(watchOffset(watch?.at?.toMillis(),now));play(g.video)}}>▶ Load YouTube video</button>)}
+    </>}
     <div className="club-desks" aria-label="Library desks">
       {g.members.map((uid:string,index:number)=>{
         const peer=here.find(p=>p.id===uid);
@@ -128,19 +172,12 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
       })}
     </div>
     {here.filter(p=>p.id===selectedDesk).map(p=><article key={p.id}>@{p.handle} · {p.total<0?'Stats private':displayTime(p.total)+' focused · '+p.streak+' day streak'}</article>)}
-    <button onClick={()=>{if(visible){dial('');share(false)}setVisible(!visible)}}>{visible?'Go invisible · leave call':'Show my desk'}</button>
+    <button onClick={()=>{if(visible){dial('');share(false)}setVisible(!visible)}}>{visible?(call?'Go invisible · leave call':'Hide my desk'):'Show my desk'}</button>
     {!visible&&<small>Desk hidden. Messages and previously shared profiles remain visible.</small>}
     <ClubBoard {...{base,group:g,me,fail:stop,run,clock,blocked,now,board,manager}} startRound={(minutes:number)=>run(async()=>{
       if(!synced?.focus)return;
       await start(me,'',minutes,subject);setJoined(synced.end);showRecap('');
     })}/>
-    {!!recap&&<article role="status">{recap}</article>}
-    <div className="lib-actions">
-      <button className="primary" disabled={!!running&&!mine} onClick={()=>mine?endFocus():run(async()=>{setJoined(0);showRecap('');await start(me,'',g.mode==='Pomodoro'?25:50,subject)})}>
-        {mine?'Stop · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):running?'Timer active elsewhere':'Focus · '+(g.mode==='Pomodoro'?25:50)+' min'}</button>
-      <button disabled={!visible} aria-pressed={shared} onClick={()=>share(!shared)}>{shared?'Hide stats':'Share stats'}</button>
-    </div>
-    <small>Stats include lifetime focus time and your habit streak. Leaving the group screen stops the call, not your timer.</small>
     {here.map(p=><details key={p.id}><summary>@{p.handle} · {p.status}</summary>
       <p>{p.total<0?'Stats private':displayTime(p.total)+' focused · '+p.streak+' day habit streak'}</p>
       {p.id!==me.uid&&<div className="lib-actions">
@@ -172,29 +209,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
       </>}
       {!host&&<button onClick={()=>run(async()=>{await removeMember(base,me.uid);back()})}>Leave group permanently</button>}
     </details>
-    {!call&&g.mode==='Discussion'&&<button aria-pressed={quiet} onClick={()=>setQuiet(!quiet)}>{quiet?'Audio only · low data':'Use low data · audio only'}</button>}
-    {visible&&(call?<Call base={base} uid={me.uid} call={call} seats={here} silent={g.mode!=='Discussion'} leave={()=>dial('')}/>:
-      <details><summary>Join library call</summary>
-      <p>Mic and camera start off. Direct calls may reveal your IP to peers. Only join with trusted friends. Others can record externally.</p>
-      {typeof RTCPeerConnection==='function' && typeof crypto.randomUUID==='function' ?
-        <button onClick={()=>dial(callId(crypto.randomUUID(),quiet))}>Join with devices off</button> : <p>Calls need a supported browser. Chat remains available.</p>}</details>)}
-    <details><summary>Watch together · {saved.length} saved</summary>
-    <small>Saved videos stay on this device. Join at the group position for recorded videos. Livestream timing depends on YouTube.</small>
-    {g.video&&<button onClick={()=>{
-      const items=saved.includes(g.video)?saved.filter(id=>id!==g.video):[g.video,...saved].slice(0,25);
-      localStorage.setItem('watch:'+me.uid,JSON.stringify(items));save(items);
-    }}>{saved.includes(g.video)?'Unsave video':'Save video'}</button>}
-    {saved.map(id=><div className="lib-actions" key={id}>
-      <a href={'https://youtu.be/'+id} rel="noreferrer" target="_blank">{id} ↗</a>
-      {host&&<button onClick={()=>run(()=>updateDoc(ref(base),{video:id}))}>Use in group</button>}
-      <button onClick={()=>{const items=saved.filter(i=>i!==id);localStorage.setItem('watch:'+me.uid,JSON.stringify(items));save(items)}}>Remove</button>
-    </div>)}
-    {manager&&g.video&&<button onClick={()=>run(()=>setDoc(ref(base+'/board/watch'),{body:g.video,at:stamp()}))}>Start group playback clock</button>}
-    {watch&&<button onClick={()=>{seek(watchOffset(watch.at?.toMillis(),now));play(g.video)}}>Sync to group position</button>}
-    </details>
-    {g.video&&<a href={'https://www.youtube.com/watch?v='+g.video} rel="noopener noreferrer" target="_blank">Open on YouTube ↗</a>}
-    {g.video&&(playing===g.video?<iframe style={{width:'100%',aspectRatio:'16/9'}} title="Study with me" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" src={'https://www.youtube-nocookie.com/embed/'+g.video+'?playsinline=1&start='+offset}/>:<button onClick={()=>{seek(watchOffset(watch?.at?.toMillis(),now));play(g.video)}}>▶ Load YouTube video</button>)}
-    <h3>{g.video?'Watch together · Streak comments':'Group chat'}</h3>
+    <h3 ref={chatTitle} tabIndex={-1}>{media&&g.video?'Watch together · Streak comments':'Group chat'}</h3>
     <small>Last 60 messages shown · saved for all members</small>
     <form className="lib-actions" onSubmit={e=>{e.preventDefault();const body=message.trim();if(body)void run(async()=>{
       await addDoc(collection(db,base+'/chat'),{by:me.uid,at:stamp(),handle:me.handle,body});write('');
