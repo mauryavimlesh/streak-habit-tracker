@@ -7,6 +7,13 @@ import { initAnalytics } from './lib/analyticsService';
 import { initOfflineSyncManager } from './lib/offlineSyncService';
 import { registerPWA } from './lib/pwa/pwaManager';
 
+// Preserve a private invite across authentication without sending its fragment to analytics.
+if (location.pathname === '/social' && /^#pass=[A-Za-z0-9]{20}\.[a-f0-9-]{36}$/.test(location.hash)) {
+  try {
+    sessionStorage.setItem('pendingClubInvite', JSON.stringify({code:location.hash.slice(6),time:Date.now()}));
+    history.replaceState(history.state,'',location.pathname+location.search);
+  } catch { /* The invite can still be pasted manually. */ }
+}
 applyAppearanceSettings(readAppearanceSettings());
 
 // Initialize offline capabilities, background sync, and analytics
@@ -34,3 +41,4 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+

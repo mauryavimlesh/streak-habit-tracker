@@ -565,3 +565,18 @@
 .study .lib-chat button{font-size:12px;padding:4px 10px;margin-top:6px}
 .study .sp-shell.sp-shell--amber{background:transparent}
 .study{padding-bottom:116px}
+.study .library .club-clock {background:radial-gradient(ellipse at top left,#86573b66,transparent),#170f0c;text-align:center;padding:18px}
+.study .library .club-clock h2{font-size:42px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#efbe9d}
+.study .library textarea{width:100%;resize:vertical;border-radius:16px;min-height:90px;background:#170f0c;padding:14px;font:inherit;color:inherit}
+.study .library progress{accent-color:#db9f77;width:100%}
+.study .library details details{background:#160e0b}
+.study .library a {color:#f5c9aa;text-decoration:underline}
+.study .library article+article{margin-top:8px}
+.study .library article .lib-actions{margin-top:8px}
+.study .library .lib-chat .lib-actions button{font-size:12px;min-height:40px;padding:6px}
+.study .library .club-desks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));gap:7px}
+.study .library .club-desks button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px;background:#211713;color:#ffefdb}
+.study .library .club-desks button[data-state=Studying]{background:linear-gradient(150deg,#643f2c,#241914);border-color:#bb8259}
+.study .library .club-desks button[aria-pressed=true]{outline:2px solid #e2a87e}
+.study .library .club-desks strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.study .library .club-symbol{font-size:28px}

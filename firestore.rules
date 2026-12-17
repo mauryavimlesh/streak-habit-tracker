@@ -10,7 +10,7 @@ service cloud.firestore {
       function roster() {
         return get(/databases/$(database)/documents/connectGroups/$(gid)).data.members;
       }
-      function inside() { return realUser() && request.auth.uid in roster(); }
+      function inside() { return realUser() && exists(/databases/$(database)/documents/connectGroups/$(gid)) && request.auth.uid in roster(); }
       function named(d) {
         return d.handle.matches('[a-z0-9_]{3,20}') &&
           get(/databases/$(database)/documents/usernames/$(d.handle)).data.uid == request.auth.uid;
@@ -29,7 +29,7 @@ service cloud.firestore {
       }
       function addFriend(a,b) {
         let uid = b.added;
-        return !a.locked && b.members == a.members.concat([uid])
+        return !a.locked && !exists(/databases/$(database)/documents/connectGroups/$(gid)/bans/$(uid)) && b.members == a.members.concat([uid])
           && uid.matches('[A-Za-z0-9_-]{1,128}') && clearPair(a.host,uid)
           && get(/databases/$(database)/documents/friends/$("fr_" + a.host + "_" + uid)).data.status == 'accepted';
       }
@@ -44,6 +44,65 @@ service cloud.firestore {
         && request.resource.data.members == [request.auth.uid] && request.resource.data.added == '';
       allow update: if realUser() && request.auth.uid in resource.data.members
         && validGroup(request.resource.data) && modify(resource.data,request.resource.data);
+      function owner() {
+        return get(/databases/$(database)/documents/connectGroups/$(gid)).data.host;
+      }
+      function managers() {
+        return request.auth.uid == owner() || exists(/databases/$(database)/documents/connectGroups/$(gid)/admins/$(request.auth.uid));
+      }
+      match /admins/{person} {
+        allow read: if inside();
+        allow create: if inside() && request.auth.uid == owner() && person in roster()
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+        allow delete: if inside() && (request.auth.uid == owner() || request.auth.uid == person);
+      }
+      match /board/{key} {
+        function validBoard(d) {
+          return d.keys().hasOnly(['at','body']) && d.at == request.time && d.body is string
+            && d.body.size() <= 500 && key in ['round','goal','pin','schedule','news','watch','about','icon'];
+        }
+        allow read: if inside();
+        allow create,update: if inside() && managers() && validBoard(request.resource.data);
+        allow delete: if inside() && managers();
+      }
+      match /passes/{key} {
+        allow read: if inside() && request.auth.uid == owner();
+        allow create: if inside() && request.auth.uid == owner() && key.matches('[a-f0-9]{64}')
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+        allow delete: if inside() && request.auth.uid == owner();
+      }
+      match /waiting/{person} {
+        function validJoin(d) {
+          let host = owner();
+          let friend = 'fr_' + host + '_' + person;
+          let banned = exists(/databases/$(database)/documents/connectGroups/$(gid)/bans/$(person));
+          return !banned && d.keys().hasOnly(['handle','at','pass']) && d.at == request.time && named(d)
+            && d.pass.matches('[a-f0-9]{64}') && !(person in roster()) && clearPair(host,person)
+            && get(/databases/$(database)/documents/connectGroups/$(gid)).data.locked == false
+            && get(/databases/$(database)/documents/connectGroups/$(gid)/passes/$(d.pass)).data.at + duration.value(24,'h') > request.time
+            && exists(/databases/$(database)/documents/friends/$(friend));
+        }
+        allow create: if realUser() && request.auth.uid == person && validJoin(request.resource.data);
+        allow read, delete: if realUser() && request.auth.uid == owner();
+      }
+      match /progress/{person} {
+        function validProgress(d) {
+          let c = get(/databases/$(database)/documents/focusClocks/$(person)).data;
+          return d.keys().hasOnly(['at','handle','week','day','month','ended','total','bio','streak'])
+            && named(d) && d.at == request.time && d.week == c.weekly && d.day == c.daily && d.month == c.monthly
+            && d.ended == c.ended && d.total == c.total && d.bio is string && d.bio.size() <= 120
+            && d.streak is int && d.streak >= 0;
+        }
+        allow read: if inside();
+        allow create,update: if inside() && request.auth.uid == person && validProgress(request.resource.data);
+        allow delete: if realUser() && (request.auth.uid == person || request.auth.uid == owner());
+      }
+      match /bans/{person} {
+        allow read,delete: if inside() && request.auth.uid == owner();
+        allow create: if inside() && request.auth.uid == owner() && person != owner()
+          && request.resource.data.keys().hasOnly(['handle']) && request.resource.data.handle is string
+          && request.resource.data.handle.size() <= 128;
+      }
       match /seats/{uid} {
         function validSeat(d) {
           return d.keys().hasOnly(['handle','at','status','call','total','streak'])

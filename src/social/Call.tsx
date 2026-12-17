@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {setDoc,deleteDoc,onSnapshot} from 'firebase/firestore';
 import {ref,stamp} from './cloud';
 import {Row} from './ui';
-import {validPeer} from './library';
+import {voiceOnly,validPeer} from './library';
 
 type Device='audio'|'video';
 type Props={uid:string;call:string;base:string;silent:boolean;seats:Row[];leave:()=>void};
@@ -46,11 +46,12 @@ export function Call({uid,call,base,seats,silent,leave}:Props){
     }catch{setError('Device unavailable. Check browser permissions.')}
     finally{setPending(false)}
   }
+  const low=voiceOnly(call);
   const peers=seats.filter(p=>validPeer(uid,p.id,call,p.call));
   return <div>
     <div className="lib-actions">
       {!silent&&<button disabled={pending} aria-pressed={audio} onClick={()=>toggle('audio')}>{audio?'Mute mic':'Enable mic'}</button>}
-      <button disabled={pending} aria-pressed={video} onClick={()=>toggle('video')}>{preview||video?'Camera off':'Preview camera'}</button>
+      {!low&&<button disabled={pending} aria-pressed={video} onClick={()=>toggle('video')}>{preview||video?'Camera off':'Preview camera'}</button>}
       <button onClick={leave}>Leave call</button>
     </div>
     {error&&<p role="alert">{error}</p>}
@@ -71,6 +72,14 @@ function Peer({uid,call,base,peer,silent,audio,video}:Pick<Props,'uid'|'call'|'b
   const [hidden,hide]=useState(false),[muted,mute]=useState(false),[volume,level]=useState(0.6);
   const media=useRef<HTMLVideoElement>(null);
   const other=peer.id,session=peer.call;
+  const audioOnly=voiceOnly(call)||voiceOnly(session);
+  const [warning,warn]=useState('');
+  async function expand(pip:boolean){
+    try{
+      if(pip)await media.current!.requestPictureInPicture();
+      else await media.current!.requestFullscreen();
+    }catch{warn('Video must be playing and supported by this browser.')}
+  }
   useEffect(()=>{
     let live=true,received=false;
     const first=uid<other;
@@ -78,10 +87,10 @@ function Peer({uid,call,base,peer,silent,audio,video}:Pick<Props,'uid'|'call'|'b
     const out=ref(base+'/mail/'+other+'/signals/'+call+'_'+session);
     const inbox=ref(base+'/mail/'+uid+'/signals/'+session+'_'+call);
     const failed=()=>{if(live)status('Connection unavailable · both rejoin')};
-    if(first)for(const kind of (silent?['video']:['audio','video']) as Device[]){
+    if(first)for(const kind of (silent?['video']:audioOnly?['audio']:['audio','video']) as Device[]){
       send.current[kind]=pc.addTransceiver(kind,{direction:'sendrecv'}).sender;
     }
-    pc.ontrack=e=>{if(live&&(!silent||e.track.kind==='video'))remote.addTrack(e.track)};
+    pc.ontrack=e=>{if(live&&(!silent||e.track.kind==='video')&&(!audioOnly||e.track.kind==='audio'))remote.addTrack(e.track)};
     pc.onconnectionstatechange=()=>{if(live)status(pc.connectionState)};
     async function signal(){
       await pc.setLocalDescription(first?await pc.createOffer():await pc.createAnswer());
@@ -99,7 +108,7 @@ function Peer({uid,call,base,peer,silent,audio,video}:Pick<Props,'uid'|'call'|'b
         if(live&&!first){
           for(const t of pc.getTransceivers()){
             const kind=t.receiver.track.kind as Device;
-            if((silent&&kind==='audio')||send.current[kind]){t.direction='inactive';continue}
+            if((silent&&kind==='audio')||(audioOnly&&kind==='video')||send.current[kind]){t.direction='inactive';continue}
             t.direction='sendrecv';
             send.current[kind]=t.sender;
             await t.sender.replaceTrack(tracks.current[kind]??null);
@@ -132,10 +141,18 @@ function Peer({uid,call,base,peer,silent,audio,video}:Pick<Props,'uid'|'call'|'b
   useEffect(()=>{media.current!.volume=Math.min(1,Math.max(0,volume))},[volume]);
   return <article>
     <strong>@{peer.handle}</strong> · {state}
-    <video playsInline autoPlay muted={silent||muted} ref={media} style={{visibility:hidden?'hidden':'visible',height:hidden?0:undefined}}/>
+    {audioOnly&&<small>Audio only</small>}
+    {warning&&<p role="status">{warning}</p>}
+    <video hidden={audioOnly} playsInline autoPlay muted={silent||muted} ref={media} style={{visibility:hidden?'hidden':'visible',height:hidden?0:undefined}}/>
     <div className="lib-actions">
       {!!retry&&<button onClick={()=>media.current?.play().then(()=>setRetry(0)).catch(()=>{})}>Play</button>}
-      <button onClick={()=>hide(!hidden)}>{hidden?'Show video':'Hide video'}</button>
+      {!audioOnly&&<>
+      {!hidden&&document.fullscreenEnabled&&<button onClick={()=>expand(false)}>Full screen</button>}
+      {!hidden&&document.pictureInPictureEnabled&&<button onClick={()=>expand(true)}>Picture in picture</button>}
+      <button onClick={()=>{
+        if(document.pictureInPictureElement===media.current)void document.exitPictureInPicture().catch(()=>{});
+        hide(!hidden)
+      }}>{hidden?'Show video':'Hide video'}</button></>}
       {!silent&&<><button onClick={()=>mute(!muted)}>{muted?'Unmute':'Mute for me'}</button>
         <input type="range" min={0} max={1} step={0.05} aria-label={'Volume for '+peer.handle} value={volume} onChange={e=>level(+e.target.value)}/></>}
     </div>
