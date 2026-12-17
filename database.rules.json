@@ -1,0 +1,79 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "live": {
+      "$group": {
+        "seats": {
+          ".read": "auth != null && root.child('access').child($group).child('members').child(auth.uid).child('until').val() > now",
+          "$uid": {
+            ".validate": "newData.hasChildren(['handle', 'call', 'status', 'total', 'streak', 'at']) && newData.child('handle').val() === root.child('access').child($group).child('members').child(auth.uid).child('handle').val() && newData.child('at').val() === now && newData.child('call').isString() && newData.child('call').val().matches(/^([a-f0-9-]{36})?$/) && (newData.child('status').val() === 'Studying' || newData.child('status').val() === 'Break') && newData.child('total').isNumber() && newData.child('total').val() >= -1 && newData.child('streak').isNumber() && newData.child('streak').val() >= -1",
+            "handle": {
+              ".validate": true
+            },
+            "call": {
+              ".validate": true
+            },
+            "status": {
+              ".validate": true
+            },
+            "total": {
+              ".validate": true
+            },
+            "streak": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            },
+            ".write": "auth != null && root.child('access').child($group).child('members').child(auth.uid).child('until').val() > now && auth.uid === $uid"
+          }
+        },
+        "chat": {
+          ".read": "auth != null && root.child('access').child($group).child('members').child(auth.uid).child('until').val() > now && query.orderByChild === 'at' && query.limitToLast != null && query.limitToLast <= 60",
+          ".indexOn": [
+            "at"
+          ],
+          "$msg": {
+            ".validate": "newData.hasChildren(['by', 'handle', 'body', 'at']) && newData.child('handle').val() === root.child('access').child($group).child('members').child(auth.uid).child('handle').val() && newData.child('at').val() === now && newData.child('by').val() === auth.uid && newData.child('body').isString() && newData.child('body').val().length > 0 && newData.child('body').val().length <= 500",
+            "by": {
+              ".validate": true
+            },
+            "handle": {
+              ".validate": true
+            },
+            "body": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            },
+            ".write": "auth != null && root.child('access').child($group).child('members').child(auth.uid).child('until').val() > now && ((!data.exists() && newData.exists()) || (!newData.exists() && (data.child('by').val() === auth.uid || root.child('access').child($group).child('members').child(auth.uid).child('host').val() === true)))"
+          }
+        },
+        "clocks": {
+          ".read": "auth != null && root.child('access').child($group).child('members').child(auth.uid).child('until').val() > now",
+          "$key": {
+            ".validate": "newData.hasChildren(['body', 'at']) && newData.child('at').val() === now && (($key === 'round' && newData.child('body').val() === '25/5') || ($key === 'watch' && newData.child('body').isString() && newData.child('body').val().matches(/^[a-zA-Z0-9_-]{11}$/)))",
+            "body": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            },
+            ".write": "auth != null && root.child('access').child($group).child('members').child(auth.uid).child('until').val() > now && root.child('access').child($group).child('members').child(auth.uid).child('manager').val() === true"
+          }
+        }
+      }
+    }
+  }
+}

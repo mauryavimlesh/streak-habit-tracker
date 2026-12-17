@@ -1,8 +1,8 @@
 import React,{useState} from 'react';
 import {GoogleAuthProvider,reauthenticateWithPopup} from 'firebase/auth';
-import {addDoc,collection,limit,orderBy,runTransaction,deleteDoc} from 'firebase/firestore';
+import {limit,orderBy,runTransaction,deleteDoc} from 'firebase/firestore';
 import {auth,db} from '../lib/firebase';
-import {ref,stamp,type Identity} from './cloud';
+import {ref,type Identity} from './cloud';
 import {useRows,type Row} from './ui';
 import {displayTime} from './core';
 import {duration,merged,meetCode,type Span} from './meetTime';
@@ -68,7 +68,7 @@ async function syncAttendance(me:Identity,group:string,code:string,since:number)
 
 const url=(code:string)=>'https://meet.google.com/'+code;
 const format=(ms:number)=>displayTime(Math.floor(ms/60000))+' '+Math.floor(ms/1000%60)+'s';
-export function MeetStudy({me,group,chat,blocked,active}:{key?:string;me:Identity;group:Row;chat:Row[];blocked:string[];active:boolean}){
+export function MeetStudy({me,group,chat,blocked,active,send}:{send:(body:string)=>Promise<void>;key?:string;me:Identity;group:Row;chat:Row[];blocked:string[];active:boolean}){
   const [input,setInput]=useState(''),[notice,tell]=useState(''),[pending,wait]=useState(false);
   const [open,expand]=useState(false);
   const path='users/'+me.uid+'/meetHistory';
@@ -100,7 +100,7 @@ export function MeetStudy({me,group,chat,blocked,active}:{key?:string;me:Identit
   async function post(value:string){
     const id=meetCode(value);
     if(!id)throw Error('Enter a valid Google Meet link.');
-    await addDoc(collection(db,'connectGroups/'+group.id+'/chat'),{by:me.uid,handle:me.handle,body:url(id),at:stamp()});
+    await send(url(id));
     setInput('');
     return 'Meet link shared with this group.';
   }

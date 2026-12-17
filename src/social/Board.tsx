@@ -1,13 +1,52 @@
-import { rankScores } from './rankings';
+import {auth,db} from '../lib/firebase';
+import {rankScores} from './rankings';
 import { StreakLeaderboardView } from '../premium/StreakLeaderboardView';
 import type {LeaderboardEntry,LeaderboardScope} from '../premium/types';
 import React, { useState } from 'react';
 import { Sprout, Share2, Trophy } from 'lucide-react';
-import { deleteDoc, orderBy, limit, updateDoc } from 'firebase/firestore';
+import {collection,onSnapshot, deleteDoc, orderBy, limit, updateDoc } from 'firebase/firestore';
 import { displayTime, league, periods, tally } from './core';
 import { scoreRef, publish } from './cloud';
 import { Drawer, Row, useRows, useRecord } from './ui';
 import type { Props } from './Focus';
+// Reuse one in-memory subscription across quick tab switches. Never persist other users' scores.
+type Subscriber={next:(rows:Row[])=>void;fail:(e:any)=>void};
+function scoreFeed(uid:string){
+  const listeners=new Set<Subscriber>();
+  let rows:Row[]=[];
+  let expiry:ReturnType<typeof setTimeout>;
+  const close=()=>{
+    clearTimeout(expiry);
+    stop(); stopAuth();
+    rows=[]; listeners.clear();
+    if(feed?.close===close)feed=undefined;
+  };
+  const stopAuth=auth.onAuthStateChanged(user=>{if(user?.uid!==uid)close()});
+  const stop=onSnapshot(collection(db,'focusScores'),{includeMetadataChanges:true},snap=>{
+    if(auth.currentUser?.uid!==uid||snap.metadata.fromCache)return;
+    rows=snap.docs.map(doc=>({...doc.data(),id:doc.id}));
+    listeners.forEach(l=>l.next(rows));
+  },e=>{listeners.forEach(l=>{l.next([]);l.fail(e)});close()});
+  return {uid,close,subscribe(listener:Subscriber){
+    clearTimeout(expiry);
+    listeners.add(listener);
+    listener.next(rows);
+    return ()=>{
+      listeners.delete(listener);
+      if(!listeners.size&&feed?.close===close)expiry=setTimeout(close,30000);
+    };
+  }};
+}
+let feed:ReturnType<typeof scoreFeed>|undefined;
+function useScores(uid:string,fail:(e:any)=>void){
+  const [snapshot,set]=useState<{uid:string;rows:Row[]}>();
+  React.useEffect(()=>{
+    if(!uid)return;
+    if(feed?.uid!==uid){feed?.close();feed=scoreFeed(uid)}
+    return feed.subscribe({next:rows=>set({uid,rows}),fail});
+  },[uid]);
+  return snapshot?.uid===uid?snapshot.rows:[];
+}
 export function Board({
   me,
   clock,
@@ -22,7 +61,7 @@ export function Board({
   const [entry,inspect]=useState<LeaderboardEntry|null>(null);
   const scopes: Record<LeaderboardScope,string>={global:'Global',friends:'Friends',regional:'India',college:'College'};
   const [period, change] = useState('App XP');
-  const rows = useRows('focusScores', fail);
+  const rows = useScores(me.uid,fail);
   const mine = rows.find((r) => r.id === me.uid);
   const [country, mark] = useState<boolean>();
   const [group, edit] = useState<string>();

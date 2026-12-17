@@ -1,3 +1,4 @@
+import {recordLocal,DeviceHistory} from './social/deviceHistory';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -60,6 +61,13 @@ import { SplashScreen } from './components/ui/SplashScreen';
 
 // A quota outage must not grant access to cached account data.
 function OfflineFocus() {
+  const {user}=useAuth();
+  const owner=user?.uid||'guest';
+  const [failed,fail]=React.useState(false);
+  const save=(end:number,time:number)=>{
+    const start=end-25*60000;
+    void recordLocal(owner,start,Math.min(1500,(time-start)/1000),'Offline focus').catch(()=>fail(true));
+  };
   const [until,setUntil]=React.useState(0);
   const [now,tick]=React.useState(Date.now);
   React.useEffect(()=>{
@@ -67,7 +75,7 @@ function OfflineFocus() {
     const id=setInterval(()=>{
       const time=Date.now();
       tick(time);
-      if(time>=until)clearInterval(id);
+      if(time>=until){clearInterval(id);save(until,time)}
     },1000);
     return ()=>clearInterval(id);
   },[until]);
@@ -78,9 +86,12 @@ function OfflineFocus() {
     {until>0&&<p className="my-3 text-3xl tabular-nums" role="timer">{left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Session complete'}</p>}
     <button className="rounded-full bg-white/10 px-5 py-3" onClick={()=>{
       const start=Date.now();
+      if(left)save(until,start);
       tick(start);
       setUntil(left?0:start+25*60000);
     }}>{left?'Stop timer':'Start 25 min'}</button>
+    {failed&&<p>Could not save on this device.</p>}
+    <DeviceHistory owner={owner}/>
   </section>;
 }
 

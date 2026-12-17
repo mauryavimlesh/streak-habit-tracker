@@ -490,7 +490,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             if (refresh) await account.getIdToken(true);
             const lite = await import('firebase/firestore/lite');
             if (auth.currentUser?.uid !== uid) throw new Error('Session changed');
-            const database = lite.getFirestore(auth.app, firebaseConfig.firestoreDatabaseId);
+            const database = lite.getFirestore(auth.app, (firebaseConfig as {firestoreDatabaseId?: string}).firestoreDatabaseId || 'ai-studio-streak-3f2772fc-2e01-4e9a-bb6c-f835e0775244');
             return (await lite.getDoc(lite.doc(database, 'users', uid))).data();
           },
           receive,

@@ -1,3 +1,4 @@
+import {clockLive} from './live';
 import React,{useState} from 'react';
 import {arrayUnion,arrayRemove,deleteDoc,setDoc,writeBatch} from 'firebase/firestore';
 import {db} from '../lib/firebase';
@@ -77,8 +78,8 @@ export async function removeMember(base:string,uid:string,ban?:string){
   if(ban)batch.set(ref(base+'/bans/'+uid),{handle:ban});
   return batch.commit();
 }
-type Props=IdentityProps&{base:string;group:Row;fail:(e:any)=>void;blocked:string[];clock:Row|null|undefined;now:number;board:Row[];manager:boolean;startRound:(minutes:number)=>void};
-export function ClubBoard({base,group,fail,run,me,clock,now,board,manager,blocked,startRound}:Props){
+type Props=IdentityProps&{live:import('firebase/database').Database|null;base:string;group:Row;fail:(e:any)=>void;blocked:string[];clock:Row|null|undefined;now:number;board:Row[];manager:boolean;startRound:(minutes:number)=>void};
+export function ClubBoard({live,base,group,fail,run,me,clock,now,board,manager,blocked,startRound}:Props){
   const rows=useRows(base+'/progress',fail);
   const self=rows.find(r=>r.id===me.uid);
   const [text,edit]=useState('');
@@ -86,7 +87,7 @@ export function ClubBoard({base,group,fail,run,me,clock,now,board,manager,blocke
   const [date,setDate]=useState('');
   const [hours,setHours]=useState('20');
   const value=(key:string)=>board.find(b=>b.id===key)?.body||'';
-  const save=(key:string,body:string)=>run(()=>body?setDoc(ref(base+'/board/'+key),{body,at:stamp()}):deleteDoc(ref(base+'/board/'+key)));
+  const save=(key:string,body:string)=>run(()=>live&&key==='round'?clockLive(live,'live/'+group.id,key,body):body?setDoc(ref(base+'/board/'+key),{body,at:stamp()}):deleteDoc(ref(base+'/board/'+key)));
   const plan=Date.parse(value('schedule'));
   const goal=Number(value('goal'))||0;
   const week=periods(now).week;

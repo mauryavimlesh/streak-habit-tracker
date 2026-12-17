@@ -1,3 +1,4 @@
+import {recordLocal,DeviceHistory} from './deviceHistory';
 import { StreakFocusView } from '../premium/StreakFocusView';
 import { changePause, pauseTime, type Pause } from './pause';
 import React, { useEffect, useRef, useState } from 'react';
@@ -270,15 +271,16 @@ function Members({ people, goal, now }: { people: Row[]; goal: number; now: numb
     </section>
   );
 }
-export function Session({ id = '', me, clock, run, fail, friends, signal }: Props & { id?: string }) {
+export function Session({ deviceOwner='guest', id = '', me, clock, run, fail, friends, signal }: Props & { id?: string; deviceOwner?:string }) {
+  const prefix=deviceOwner==='guest'?'guest-':'streak-device:'+deviceOwner+':';
   const nav = useNavigate();
   const now = useTime();
   const room = useRecord(id ? 'studyRooms/' + id : '', fail);
   const member = useRecord(id ? 'studyRooms/' + id + '/people/' + me.uid : '', fail);
   const people = useRows(id && member ? 'studyRooms/' + id + '/people' : '', fail);
   const here = people.filter((p) => now - (p.seen?.toMillis() || 0) < 95000);
-  const [mins, select] = useState(() => !me.uid && localStorage.getItem('guest-clock') ? Number(localStorage.getItem('guest-length')) || 25 : 25);
-  const [task, edit] = useState(() => !me.uid && localStorage.getItem('guest-clock') ? localStorage.getItem('guest-subject') || 'Solo focus' : 'Physics');
+  const [mins, select] = useState(() => !me.uid && localStorage.getItem(prefix+'clock') ? Number(localStorage.getItem(prefix+'length')) || 25 : 25);
+  const [task, edit] = useState(() => !me.uid && localStorage.getItem(prefix+'clock') ? localStorage.getItem(prefix+'subject') || 'Solo focus' : 'Physics');
   const [options, settings] = useState(false);
   const [raining,rain] = useState(false);
   const videoInput = useRef<HTMLInputElement>(null);
@@ -287,11 +289,11 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
   const [share, set] = useState(false);
   const [earned, result] = useState<number | null>(null);
   const [breakEnd, rest] = useState(0);
-  const [solo, setSolo] = useState(() => Number(localStorage.getItem('guest-clock') || 0));
+  const [solo, setSolo] = useState(() => Number(localStorage.getItem(prefix+'clock') || 0));
   const guest = !me.uid;
   const pausedDoc = useRecord(!guest && !id ? pausePath(me.uid) : '',fail);
   const [localPause,setLocalPause] = useState<Pause>(() => {
-    try { return JSON.parse(localStorage.getItem('guest-pause') || 'null'); } catch { return null; }
+    try { return JSON.parse(localStorage.getItem(prefix+'pause') || 'null'); } catch { return null; }
   });
   const host = room?.host === me.uid;
   const began = room?.started?.toMillis() || 0;
@@ -305,7 +307,7 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
   function flip() {
     if (!guest) return run(() => togglePause(me.uid,startAt));
     const next = changePause(localPause,solo,Date.now());
-    localStorage.setItem('guest-pause',JSON.stringify(next));
+    localStorage.setItem(prefix+'pause',JSON.stringify(next));
     setLocalPause(next);
   }
   const end = id
@@ -333,13 +335,20 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
   const stop = () =>
     run(async () => {
       if (guest) {
-        localStorage.removeItem('guest-clock');
-        localStorage.removeItem('guest-pause');
-        localStorage.removeItem('guest-length');
-        localStorage.removeItem('guest-subject');
+        if(!solo)return;
+        const ended=Date.now();
+        const started=solo-mins*MIN;
+        const seconds=Math.min(mins*60,Math.max(0,Math.floor((ended-started-pauseTime(localPause,solo,ended))/1000)));
+        let saved=true;
+        try{await recordLocal(deviceOwner,started,seconds,task.trim()||'Solo focus')}catch{saved=false}
+        localStorage.removeItem(prefix+'clock');
+        localStorage.removeItem(prefix+'pause');
+        localStorage.removeItem(prefix+'length');
+        localStorage.removeItem(prefix+'subject');
         setLocalPause(null);
         setSolo(0);
         result(0);
+        if(!saved)throw Error("Timer stopped. Browser storage unavailable, session not saved.");
         return;
       }
       const n = await finish(me, startAt, end);
@@ -396,9 +405,9 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
       rest(0);
       if (guest) {
         const until = Date.now() + mins * MIN;
-        localStorage.setItem('guest-clock', String(until));
-        localStorage.setItem('guest-subject', task.trim());
-        localStorage.setItem('guest-length', String(mins));
+        localStorage.setItem(prefix+'clock', String(until));
+        localStorage.setItem(prefix+'subject', task.trim());
+        localStorage.setItem(prefix+'length', String(mins));
         setSolo(until);
         return;
       }
@@ -447,7 +456,7 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
       )}
       {!id ? <div className={immersive ? 'immersive panel' : ''}>
         <StreakFocusView subjects={subjects.map(name=>({id:name,name,icon:name==='Reading'?'book':name==='Mathematics'?'pencil':'atom'}))}
-          selectedSubjectId={subject} onSelectSubject={edit} totalSeconds={total}
+          selectedSubjectId={subject} onSelectSubject={value=>{edit(value);if(guest&&running)localStorage.setItem(prefix+'subject',value)}} totalSeconds={total}
           remainingSeconds={running ? Math.max(0,Math.min(total,Math.ceil((end-now)/1000))) : total}
           isRunning={running && !paused} hasStarted={running} onStop={stop}
           onTogglePause={running ? (now>=end ? stop : flip) : begin} onAudioError={fail} onRainToggle={rain}
@@ -477,6 +486,7 @@ export function Session({ id = '', me, clock, run, fail, friends, signal }: Prop
          : !host && !live ? <p>Waiting for the host to start a round.</p>
          : <button className="primary" onClick={begin}><Play/>{live ? 'Join timer' : 'Start round'}</button>}
       </section>}
+      {guest&&<DeviceHistory owner={deviceOwner}/>}
       <div style={{textAlign:'center'}}>
         {guest ? (
           <p>Local timer · No Focus XP is recorded.</p>

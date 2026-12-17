@@ -260,7 +260,7 @@ export default function Social() {
       )}
       {limited && room ? <button onClick={() => nav('/focus')}>Start a local timer</button> : solo || room ? (
         <>
-          <Session key={localOnly?'local':room || 'solo'} id={room} {...common} me={limited || localOnly ? {uid:'',handle:''} : me} />
+          <Session deviceOwner={me.uid||'guest'} key={(localOnly?'local':room || 'solo')+me.uid} id={room} {...common} me={limited || localOnly ? {uid:'',handle:''} : me} />
           {solo && uid && !limited && <details onToggle={e=>showSummary(e.currentTarget.open)}><summary>My focus history</summary>{summary&&<Summary {...common} />}</details>}
           {solo && !limited && (
             <button onClick={() => go('rooms')}>

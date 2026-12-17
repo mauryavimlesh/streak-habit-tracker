@@ -1,3 +1,4 @@
+import {useLiveGroup,useLiveRows,realtimeEnabled,postLive,deleteLive,clockLive,presence} from './live';
 import {MeetStudy} from './MeetStudy';
 import {ClubBoard,Access,RequestAccess,removeMember} from './ClubBoard';
 import {callId,watchOffset,roundAt} from './library';
@@ -64,12 +65,26 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   const stop=(e:any)=>{deny(true);dial('');fail(e)};
   const multiplayer=g.members.length>1;
   const [manage,manageOpen]=useState(false);
-  const seats=useRows(multiplayer?base+'/seats':'',stop);
-  const chat=useRows(base+'/chat',stop,orderBy('at','desc'),limit(60));
   const now=useTime();
   const host=g.host===me.uid;
   const admins=useRows(base+'/admins',stop);
-  const board=useRows(base+'/board',stop);
+  const metadata=useRows(base+'/board',stop);
+  const live=useLiveGroup(g,me.uid,admins,stop);
+  const channel='live/'+g.id;
+  const [archive,showArchive]=useState(false);
+  const oldSeats=useRows(!realtimeEnabled&&multiplayer?base+'/seats':'',stop);
+  const oldChat=useRows(!realtimeEnabled||archive?base+'/chat':'',stop,orderBy('at','desc'),limit(60));
+  const liveSeats=useLiveRows(live,multiplayer?channel+'/seats':'',stop);
+  const liveChat=useLiveRows(live,channel+'/chat',stop);
+  const clocks=useLiveRows(live,channel+'/clocks',stop);
+  const seats=realtimeEnabled?liveSeats:oldSeats;
+  const chat=realtimeEnabled?[...liveChat,...oldChat]:oldChat;
+  const board=realtimeEnabled?[...clocks,...metadata.filter(b=>!['round','watch'].includes(b.id))]:metadata;
+  const send=async(body:string)=>{
+    if(live)return postLive(live,channel,me.uid,me.handle,body);
+    if(realtimeEnabled)throw Error('Wait for the live connection.');
+    await addDoc(collection(db,base+'/chat'),{by:me.uid,handle:me.handle,body,at:stamp()});
+  };
   const manager=host||admins.some(a=>a.id===me.uid);
   const watch=board.find(b=>b.id==='watch'&&b.body===g.video);
   const [offset,seek]=useState(0);
@@ -107,9 +122,10 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   
   useEffect(()=>{
     if(privateError||!multiplayer)return;
-    if(!visible){void deleteDoc(seat).catch(stop);return}
+    if(!visible){if(!realtimeEnabled)void deleteDoc(seat).catch(stop);return}
     const data={handle:me.handle,call,status:busy?'Studying':'Break',
       ...privacyStats(shared,clock?.total||0,shared?calculateGlobalHabitStreak(readLocalHabits(),readLocalLogs()).currentStreak:0)};
+    if(realtimeEnabled)return live?presence(live,channel+'/seats/'+me.uid,data,!!call,stop):undefined;
     let pending=false,closed=false;
     const beat=()=>{
       if(closed||pending||(!call&&document.hidden)||navigator.onLine===false)return;
@@ -126,12 +142,13 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
       document.removeEventListener('visibilitychange',beat);
       window.removeEventListener('online',beat);
     };
-  },[call,busy,shared,clock?.total,privateError,visible,multiplayer,me.handle]);
-  useEffect(()=>()=>{if(multiplayer)void deleteDoc(seat).catch(()=>{})},[base,multiplayer]);
+  },[call,busy,shared,clock?.total,privateError,visible,multiplayer,me.handle,live]);
+  useEffect(()=>()=>{if(!realtimeEnabled&&multiplayer)void deleteDoc(seat).catch(()=>{})},[base,multiplayer]);
   useEffect(()=>{
     if(mine && (!seconds||roundOver))void endFocus();
   },[mine,seconds===0,roundOver]);
   if(privateError)return <button onClick={back}>Group sync paused · Back to groups</button>;
+  if(realtimeEnabled&&!live)return <button onClick={back}>Connecting securely… · Back to groups</button>;
   return <section className="library">
     <button onClick={back}>‹ All groups</button>
     <h2>{g.title}</h2>
@@ -155,7 +172,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
     </div>
     {!media&&<small role="status">Study only · No camera or mic needed. Start focus to log your time.</small>}
     {media&&<>
-    <MeetStudy key={me.uid} me={me} group={g} chat={chat} blocked={blocked} active={!!call}/>
+    <MeetStudy send={send} key={me.uid} me={me} group={g} chat={live?liveChat:chat} blocked={blocked} active={!!call}/>
     {!call&&g.mode==='Discussion'&&<button aria-pressed={quiet} onClick={()=>setQuiet(!quiet)}>{quiet?'Audio only · low data':'Use low data · audio only'}</button>}
     {visible&&(call?<Call base={base} uid={me.uid} call={call} seats={here} silent={g.mode!=='Discussion'} leave={()=>dial('')}/>:
       <details><summary>Join library call</summary>
@@ -173,7 +190,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
       {host&&<button onClick={()=>run(()=>updateDoc(ref(base),{video:id}))}>Use in group</button>}
       <button onClick={()=>{const items=saved.filter(i=>i!==id);localStorage.setItem('watch:'+me.uid,JSON.stringify(items));save(items)}}>Remove</button>
     </div>)}
-    {manager&&g.video&&<button onClick={()=>run(()=>setDoc(ref(base+'/board/watch'),{body:g.video,at:stamp()}))}>Start group playback clock</button>}
+    {manager&&g.video&&<button onClick={()=>run(()=>live?clockLive(live,channel,'watch',g.video):setDoc(ref(base+'/board/watch'),{body:g.video,at:stamp()}))}>Start group playback clock</button>}
     {watch&&<button onClick={()=>{seek(watchOffset(watch.at?.toMillis(),now));play(g.video)}}>Sync to group position</button>}
     </details>
     {g.video&&<a href={'https://www.youtube.com/watch?v='+g.video} rel="noopener noreferrer" target="_blank">Open on YouTube ↗</a>}
@@ -193,7 +210,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
     {here.filter(p=>p.id===selectedDesk).map(p=><article key={p.id}>@{p.handle} · {p.total<0?'Stats private':displayTime(p.total)+' focused · '+p.streak+' day streak'}</article>)}
     <button onClick={()=>{if(visible){dial('');share(false)}setVisible(!visible)}}>{visible?(call?'Go invisible · leave call':'Hide my desk'):'Show my desk'}</button>
     {!visible&&<small>Desk hidden. Messages and previously shared profiles remain visible.</small>}
-    <ClubBoard {...{base,group:g,me,fail:stop,run,clock,blocked,now,board,manager}} startRound={(minutes:number)=>run(async()=>{
+    <ClubBoard live={live} {...{base,group:g,me,fail:stop,run,clock,blocked,now,board,manager}} startRound={(minutes:number)=>run(async()=>{
       if(!synced?.focus)return;
       await start(me,'',minutes,subject);setJoined(synced.end);showRecap('');
     })}/>
@@ -229,9 +246,10 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
       {!host&&<button onClick={()=>run(async()=>{await removeMember(base,me.uid);back()})}>Leave group permanently</button>}
     </details>
     <h3 ref={chatTitle} tabIndex={-1}>{media&&g.video?'Watch together · Streak comments':'Group chat'}</h3>
-    <small>Last 60 messages shown · saved for all members</small>
+    <small>Latest 60 messages · visible to group members</small>
+    {live&&<button onClick={()=>showArchive(!archive)}>{archive?'Hide previous chat':'Show previous Firestore chat (last 60)'}</button>}
     <form className="lib-actions" onSubmit={e=>{e.preventDefault();const body=message.trim();if(body)void run(async()=>{
-      await addDoc(collection(db,base+'/chat'),{by:me.uid,at:stamp(),handle:me.handle,body});write('');
+      await send(body);write('');
     })}}>
       <input aria-label="Message" maxLength={500} value={message} placeholder="Write a message" onChange={e=>write(e.target.value)}/>
       <button disabled={!message.trim()}>Send</button>
@@ -240,11 +258,11 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
       <button onClick={()=>write('@'+m.handle+' ')} aria-label={'Reply to '+m.handle}><strong>@{m.handle}</strong></button> · {m.at?.toDate().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
       <p>{m.body}</p>
       <div className="lib-actions">
-        {['👏','🔥','☕'].map(emoji=><button key={emoji} aria-label={'React '+emoji+' to '+m.handle} onClick={()=>run(()=>addDoc(collection(db,base+'/chat'),{by:me.uid,handle:me.handle,at:stamp(),body:'@'+m.handle+' '+emoji}))}>{emoji}</button>)}
+        {['👏','🔥','☕'].map(emoji=><button key={emoji} aria-label={'React '+emoji+' to '+m.handle} onClick={()=>run(()=>send('@'+m.handle+' '+emoji))}>{emoji}</button>)}
         {manager&&<button onClick={()=>run(()=>setDoc(ref(base+'/board/pin'),{body:('@'+m.handle+' · '+m.body).slice(0,500),at:stamp()}))}>Pin</button>}
         {m.by!==me.uid&&<button onClick={()=>run(()=>addDoc(collection(db,'studyReports'),{by:me.uid,target:m.by,reason:'Group message '+g.id+' / '+m.id,at:stamp()}),'Reported')}>Report</button>}
       </div>
-      {(host||m.by===me.uid)&&<button onClick={()=>run(()=>deleteDoc(ref(base+'/chat/'+m.id)))}>Delete</button>}
+      {(host||m.by===me.uid)&&<button onClick={()=>run(()=>live&&m.realtime?deleteLive(live,channel,m.id):deleteDoc(ref(base+'/chat/'+m.id)))}>Delete</button>}
     </article>)}</div>
   </section>
 }
