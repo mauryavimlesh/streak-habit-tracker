@@ -43,6 +43,7 @@ export default function AICoachGuide() {
   return (
     <div className="min-h-screen bg-[#0d0e12] text-white flex flex-col selection:bg-accent-primary selection:text-black">
       <SEO
+        path="/ai-coach"
         socialConfig={GUIDE_SOCIAL_REGISTRY['/ai-coach']}
         schema={breadcrumbSchema}
       />

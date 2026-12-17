@@ -52,9 +52,9 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
 }) => {
   const [imageError, setImageError] = useState(false);
 
-  // Compute first letter of name, fallback to 'V'
-  const resolvedName = (name || 'Vimlesh').trim();
-  const initial = resolvedName ? resolvedName.charAt(0).toUpperCase() : 'V';
+  // Compute first letter of name, fallback to 'U'
+  const resolvedName = (name || 'User').trim();
+  const initial = resolvedName ? resolvedName.charAt(0).toUpperCase() : 'U';
   const hasPhoto = Boolean(avatarUrl && !imageError && avatarUrl.trim().length > 0);
 
   return (

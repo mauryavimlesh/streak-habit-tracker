@@ -43,6 +43,7 @@ export default function JournalGuide() {
   return (
     <div className="min-h-screen bg-[#0d0e12] text-white flex flex-col selection:bg-accent-primary selection:text-black">
       <SEO
+        path="/journal"
         socialConfig={GUIDE_SOCIAL_REGISTRY['/journal']}
         schema={breadcrumbSchema}
       />

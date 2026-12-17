@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router';
 import { Sparkles, Users, ArrowRight, Flame, Shield, CheckCircle2 } from 'lucide-react';
 import { resolveInviteCode } from '../lib/inviteService';
 import { triggerHaptic } from '../lib/haptics';
+import { SEO } from '../components/seo/SEO';
 
 export default function InviteLanding() {
   const { code } = useParams<{ code: string }>();
@@ -37,6 +38,7 @@ export default function InviteLanding() {
 
   return (
     <div className="min-h-screen bg-[#090b10] text-white flex flex-col justify-center items-center p-6 relative overflow-hidden">
+      <SEO noindex={true} />
       {/* Ambient Gradient Glow */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full bg-accent-primary/10 blur-3xl pointer-events-none" />
 

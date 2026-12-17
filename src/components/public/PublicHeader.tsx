@@ -24,12 +24,12 @@ export function PublicHeader() {
         <Link to="/" className="flex items-center gap-2.5 group">
           <img
             src="/logo.png"
-            alt="STREAK Logo"
+            alt="STREAKLOOP Logo"
             width={32}
             height={32}
             className="w-8 h-8 aspect-square object-contain select-none group-hover:scale-105 transition-transform drop-shadow-[0_0_12px_rgba(140,238,40,0.3)]"
           />
-          <span className="font-bold text-lg tracking-wider text-white">STREAK</span>
+          <span className="font-bold text-lg tracking-wider text-white">STREAKLOOP</span>
         </Link>
 
         {/* Feature Navigation Links */}
@@ -38,6 +38,7 @@ export function PublicHeader() {
           <Link to="/goals" className="hover:text-white transition-colors">Goals</Link>
           <Link to="/tasks" className="hover:text-white transition-colors">Tasks</Link>
           <Link to="/focus-timer" className="hover:text-white transition-colors">Focus Timer</Link>
+          <Link to="/calendar" className="hover:text-white transition-colors">Calendar</Link>
           <Link to="/journal" className="hover:text-white transition-colors">Journal</Link>
           <Link to="/analytics" className="hover:text-white transition-colors">Analytics</Link>
           <Link to="/ai-coach" className="hover:text-white transition-colors">AI Coach</Link>

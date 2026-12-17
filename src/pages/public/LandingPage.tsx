@@ -22,36 +22,36 @@ import {
 
 const FAQ_ITEMS = [
   {
-    q: 'What is STREAK?',
-    a: 'STREAK is an all-in-one habit and productivity tracker that brings daily habit tracking, goal milestones, task checklists, study focus timers, reflection journaling, and visual consistency heatmaps into one unified workspace.',
+    q: 'What is STREAKLOOP?',
+    a: 'STREAKLOOP is an all-in-one habit and productivity tracker that brings daily habit tracking, goal milestones, task checklists, study focus timers, reflection journaling, and visual consistency heatmaps into one unified workspace.',
   },
   {
-    q: 'Is STREAK free to use?',
-    a: 'Yes. STREAK is completely free to use. You can start tracking habits immediately in Guest Mode without creating an account or providing a credit card. Your progress is saved locally, with optional cloud backup when you sign in.',
+    q: 'Is STREAKLOOP free to use?',
+    a: 'Yes. STREAKLOOP is completely free to use. You can start tracking habits immediately in Guest Mode without creating an account or providing a credit card. Your progress is saved locally, with optional cloud backup when you sign in.',
   },
   {
     q: 'Can I track daily habits and maintain consistency streaks?',
-    a: 'Yes. STREAK calculates real-time daily completion streaks, longest consistency records, and percentage completion rates. You can customize habit frequencies, target quantities, and daily reminder alerts.',
+    a: 'Yes. STREAKLOOP calculates real-time daily completion streaks, longest consistency records, and percentage completion rates. You can customize habit frequencies, target quantities, and daily reminder alerts.',
   },
   {
     q: 'Can I track goals and tasks alongside daily habits?',
-    a: 'Yes. STREAK allows you to map overarching life and career goals into actionable milestones, and organize daily to-do tasks alongside your recurring habit routines.',
+    a: 'Yes. STREAKLOOP allows you to map overarching life and career goals into actionable milestones, and organize daily to-do tasks alongside your recurring habit routines.',
   },
   {
-    q: 'Does STREAK include a study and focus timer?',
-    a: 'Yes. STREAK includes an integrated Focus & Study Timer with stopwatch and countdown modes, customizable session durations, and persistent focus history to boost concentration.',
+    q: 'Does STREAKLOOP include a study and focus timer?',
+    a: 'Yes. STREAKLOOP includes an integrated Focus & Study Timer with stopwatch and countdown modes, customizable session durations, and persistent focus history to boost concentration.',
   },
   {
-    q: 'Does STREAK work offline?',
-    a: 'Yes. STREAK is engineered offline-first. All your habits, streak counts, completed tasks, and journal entries are instantly saved locally in your browser and automatically sync when online.',
+    q: 'Does STREAKLOOP work offline?',
+    a: 'Yes. STREAKLOOP is engineered offline-first. All your habits, streak counts, completed tasks, and journal entries are instantly saved locally in your browser and automatically sync when online.',
   },
   {
     q: 'How does the AI Habit Coach help improve consistency?',
-    a: 'STREAK features an intelligent AI Coach powered by modern Gemini models that evaluates your habit consistency patterns, suggests evidence-based routines, and answers productivity questions.',
+    a: 'STREAKLOOP features an intelligent AI Coach powered by modern Gemini models that evaluates your habit consistency patterns, suggests evidence-based routines, and answers productivity questions.',
   },
   {
-    q: 'Does STREAK work on iPhone, Android, and desktop browsers?',
-    a: 'Yes. STREAK is responsive and runs seamlessly across iPhone (Safari & PWA), Android (Chrome & PWA), iPad, Mac, and Windows desktop workstations.',
+    q: 'Does STREAKLOOP work on iPhone, Android, and desktop browsers?',
+    a: 'Yes. STREAKLOOP is responsive and runs seamlessly across iPhone (Safari & PWA), Android (Chrome & PWA), iPad, Mac, and Windows desktop workstations.',
   },
   {
     q: 'Is my habit and journal data private and secure?',
@@ -59,7 +59,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Can I export or backup my habit data?',
-    a: 'Yes. STREAK supports account-based cloud synchronization with Google or email, ensuring your consistency streaks and journal records are backed up and accessible across all your devices.',
+    a: 'Yes. STREAKLOOP supports account-based cloud synchronization with Google or email, ensuring your consistency streaks and journal records are backed up and accessible across all your devices.',
   },
 ];
 
@@ -95,6 +95,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[#0d0e12] text-white flex flex-col selection:bg-accent-primary selection:text-black">
       <SEO
+        path="/"
         socialConfig={GUIDE_SOCIAL_REGISTRY['/']}
         schema={faqSchema}
       />

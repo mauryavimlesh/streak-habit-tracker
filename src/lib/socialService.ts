@@ -22,6 +22,7 @@ import {
   query,
   where,
   serverTimestamp,
+  runTransaction,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { isCloudSyncableUser } from './authUtils';
@@ -36,12 +37,11 @@ let friendsCacheTimestamp = 0;
 const FRIENDS_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 export type FriendshipStatus =
-  | 'none'
-  | 'invite_sent'
-  | 'invite_received'
-  | 'accepted'
-  | 'blocked'
-  | 'removed';
+  | 'NOT_CONNECTED'
+  | 'REQUEST_SENT'
+  | 'REQUEST_RECEIVED'
+  | 'FRIENDS'
+  | 'BLOCKED';
 
 export interface FriendRequest {
   id: string;
@@ -131,8 +131,79 @@ export function saveLocalFriendRequests(requests: FriendRequest[]): void {
 }
 
 /**
+ * Retrieve granular relationship state between two users: REQUEST_SENT, REQUEST_RECEIVED, FRIENDS, BLOCKED, or NOT_CONNECTED
+ */
+export async function getRelationshipState(
+  userUid: string,
+  targetUid: string
+): Promise<FriendshipStatus> {
+  if (!userUid || !targetUid || userUid === targetUid) {
+    return 'NOT_CONNECTED';
+  }
+
+  try {
+    // 1. Check blocks
+    const blockRef1 = doc(db, 'blocks', `${userUid}_${targetUid}`);
+    logFirestoreRead('socialService:getRelationshipState:block1', `blocks/${userUid}_${targetUid}`);
+    const blockSnap1 = await getDoc(blockRef1);
+    if (blockSnap1.exists()) {
+      return 'BLOCKED';
+    }
+    const blockRef2 = doc(db, 'blocks', `${targetUid}_${userUid}`);
+    logFirestoreRead('socialService:getRelationshipState:block2', `blocks/${targetUid}_${userUid}`);
+    const blockSnap2 = await getDoc(blockRef2);
+    if (blockSnap2.exists()) {
+      return 'BLOCKED';
+    }
+
+    // 2. Check friends
+    const friendRef = doc(db, 'friends', `fr_${userUid}_${targetUid}`);
+    logFirestoreRead('socialService:getRelationshipState:friend', `friends/fr_${userUid}_${targetUid}`);
+    const friendSnap = await getDoc(friendRef);
+    if (friendSnap.exists() && friendSnap.data()?.status === 'accepted') {
+      return 'FRIENDS';
+    }
+
+    // 3. Check requests
+    const reqId1 = `freq_${userUid}_${targetUid}`;
+    const reqRef1 = doc(db, 'friend_requests', reqId1);
+    logFirestoreRead('socialService:getRelationshipState:req1', `friend_requests/${reqId1}`);
+    const reqSnap1 = await getDoc(reqRef1);
+    if (reqSnap1.exists() && reqSnap1.data()?.status === 'pending') {
+      return 'REQUEST_SENT';
+    }
+
+    const reqId2 = `freq_${targetUid}_${userUid}`;
+    const reqRef2 = doc(db, 'friend_requests', reqId2);
+    logFirestoreRead('socialService:getRelationshipState:req2', `friend_requests/${reqId2}`);
+    const reqSnap2 = await getDoc(reqRef2);
+    if (reqSnap2.exists() && reqSnap2.data()?.status === 'pending') {
+      return 'REQUEST_RECEIVED';
+    }
+
+  } catch (err) {
+    console.warn('Error fetching relationship state:', err);
+  }
+
+  // Local fallback
+  const friends = getLocalFriends();
+  if (friends.some((f) => f.friendUid === targetUid && (f.status as any) === 'accepted')) {
+    return 'FRIENDS';
+  }
+  const reqs = getLocalFriendRequests();
+  if (reqs.some((r) => r.senderUid === userUid && r.receiverUid === targetUid && r.status === 'pending')) {
+    return 'REQUEST_SENT';
+  }
+  if (reqs.some((r) => r.senderUid === targetUid && r.receiverUid === userUid && r.status === 'pending')) {
+    return 'REQUEST_RECEIVED';
+  }
+
+  return 'NOT_CONNECTED';
+}
+
+/**
  * Send Friend Request by receiver's username.
- * Prevents self-invite, duplicate requests, and spam.
+ * Prevents self-invite, duplicate requests, and spam atomically using a Firestore Transaction.
  */
 export async function sendFriendRequest(
   senderUid: string,
@@ -160,137 +231,338 @@ export async function sendFriendRequest(
   }
 
   const receiverUid = targetUser.uid;
+  if (senderUid === receiverUid) {
+    return { success: false, error: 'You cannot send a friend request to yourself.' };
+  }
+
   const requestId = `freq_${senderUid}_${receiverUid}`;
+  const reverseRequestId = `freq_${receiverUid}_${senderUid}`;
 
-  // Check in Firestore if authenticated to prevent duplicates/spam
-  if (isCloudSyncableUser(senderUid)) {
-    try {
-      // 1. Check if they are already friends in Firestore
-      const friendRef = doc(db, 'friends', `fr_${senderUid}_${receiverUid}`);
-      logFirestoreRead('socialService:sendFriendRequest:checkFriendship', `friends/fr_${senderUid}_${receiverUid}`);
-      const friendSnap = await getDoc(friendRef);
-      if (friendSnap.exists() && friendSnap.data()?.status === 'accepted') {
-        return { success: false, error: 'You are already friends with this user.' };
+  if (!isCloudSyncableUser(senderUid)) {
+    // Local flow for guests (simulated)
+    const localRequests = getLocalFriendRequests();
+    const alreadySent = localRequests.some(
+      (r) => r.senderUid === senderUid && r.receiverUid === receiverUid && r.status === 'pending'
+    );
+    if (alreadySent) {
+      return { success: false, error: 'Friend request already sent.' };
+    }
+    const newRequest: FriendRequest = {
+      id: requestId,
+      senderUid,
+      senderUsername,
+      senderDisplayName: senderDisplayName || senderUsername,
+      receiverUid,
+      receiverUsername: targetUser.username,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    localRequests.unshift(newRequest);
+    saveLocalFriendRequests(localRequests);
+    return { success: true, request: newRequest };
+  }
+
+  // Real atomic flow using transaction
+  try {
+    const result = await runTransaction(db, async (transaction) => {
+      // 1. Check blocks
+      const blockRef1 = doc(db, 'blocks', `${senderUid}_${receiverUid}`);
+      const blockRef2 = doc(db, 'blocks', `${receiverUid}_${senderUid}`);
+      const blockSnap1 = await transaction.get(blockRef1);
+      const blockSnap2 = await transaction.get(blockRef2);
+      if (blockSnap1.exists() || blockSnap2.exists()) {
+        throw new Error('Action blocked by privacy settings.');
       }
 
-      // 2. Check if a pending request exists in Firestore
+      // 2. Check if already friends
+      const friendRef1 = doc(db, 'friends', `fr_${senderUid}_${receiverUid}`);
+      const friendSnap1 = await transaction.get(friendRef1);
+      if (friendSnap1.exists() && friendSnap1.data()?.status === 'accepted') {
+        throw new Error('You are already friends with this user.');
+      }
+
+      // 3. Check if we already have a pending sent request
       const reqRef = doc(db, 'friend_requests', requestId);
-      logFirestoreRead('socialService:sendFriendRequest:checkRequest', `friend_requests/${requestId}`);
-      const reqSnap = await getDoc(reqRef);
+      const reqSnap = await transaction.get(reqRef);
       if (reqSnap.exists() && reqSnap.data()?.status === 'pending') {
-        return { success: false, error: 'Friend request already sent.' };
+        throw new Error('Friend request already sent and pending.');
       }
-    } catch (err) {
-      console.warn('Could not verify friend request uniqueness in Firestore:', err);
-    }
-  }
 
-  // Check local requests
-  const localRequests = getLocalFriendRequests();
-  const alreadySent = localRequests.some(
-    (r) => r.senderUid === senderUid && r.receiverUid === receiverUid && r.status === 'pending'
-  );
-  if (alreadySent) {
-    return { success: false, error: 'Friend request already sent.' };
-  }
+      // 4. Check if the other user already sent us a request
+      const revReqRef = doc(db, 'friend_requests', reverseRequestId);
+      const revReqSnap = await transaction.get(revReqRef);
+      if (revReqSnap.exists() && revReqSnap.data()?.status === 'pending') {
+        throw new Error('This user has already sent you a friend request. Accept it from your requests instead!');
+      }
 
-  const newRequest: FriendRequest & { receiverDisplayName?: string } = {
-    id: requestId,
-    senderUid,
-    senderUsername,
-    senderDisplayName: senderDisplayName || senderUsername,
-    receiverUid,
-    receiverUsername: targetUser.username,
-    receiverDisplayName: targetUser.displayName || targetUser.username,
-    status: 'pending',
-    createdAt: new Date().toISOString(),
-  };
-
-  localRequests.unshift(newRequest as FriendRequest);
-  saveLocalFriendRequests(localRequests);
-
-  // Firestore sync if authenticated
-  if (isCloudSyncableUser(senderUid)) {
-    try {
-      await setDoc(doc(db, 'friend_requests', requestId), {
-        ...newRequest,
+      // Create request doc atomically
+      const newRequestData = {
+        id: requestId,
+        senderUid,
+        senderUsername,
+        senderDisplayName: senderDisplayName || senderUsername,
+        receiverUid,
+        receiverUsername: targetUser.username,
+        receiverDisplayName: targetUser.displayName || targetUser.username,
+        status: 'pending',
         createdAt: serverTimestamp(),
-      });
-    } catch (err: any) {
-      console.warn('Could not sync friend request to Firestore:', err);
-    }
-  }
+      };
 
-  return { success: true, request: newRequest as FriendRequest };
+      transaction.set(reqRef, newRequestData);
+      return newRequestData;
+    });
+
+    // Sync to local state
+    const localRequests = getLocalFriendRequests();
+    const newRequest: FriendRequest = {
+      id: requestId,
+      senderUid,
+      senderUsername,
+      senderDisplayName: senderDisplayName || senderUsername,
+      receiverUid,
+      receiverUsername: targetUser.username,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    localRequests.unshift(newRequest);
+    saveLocalFriendRequests(localRequests);
+
+    return { success: true, request: newRequest };
+  } catch (err: any) {
+    console.error('Atomic sendFriendRequest failed:', err);
+    return { success: false, error: err.message || 'Failed to send friend request.' };
+  }
 }
 
 /**
- * Accept Friend Request
+ * Accept Friend Request atomically using a Firestore Transaction.
  */
 export async function acceptFriendRequest(
   requestId: string,
   userUid: string,
   username: string
 ): Promise<{ success: boolean; error?: string }> {
-  const localRequests = getLocalFriendRequests();
-  const req = localRequests.find((r) => r.id === requestId);
+  if (!isCloudSyncableUser(userUid)) {
+    // Guest fallback
+    const localRequests = getLocalFriendRequests();
+    const req = localRequests.find((r) => r.id === requestId);
+    if (!req) return { success: false, error: 'Friend request not found.' };
 
-  if (!req) {
-    return { success: false, error: 'Friend request not found.' };
-  }
+    req.status = 'accepted';
+    saveLocalFriendRequests(localRequests);
 
-  req.status = 'accepted';
-  saveLocalFriendRequests(localRequests);
-
-  // Create local friendship relations
-  const friends = getLocalFriends();
-  const relationId = `rel_${userUid}_${req.senderUid}`;
-
-  if (!friends.some((f) => f.friendUid === req.senderUid && f.status === 'accepted')) {
-    friends.unshift({
-      id: relationId,
-      userId: userUid,
-      friendUid: req.senderUid,
-      friendUsername: req.senderUsername,
-      friendDisplayName: req.senderDisplayName || req.senderUsername,
-      status: 'accepted',
-      createdAt: new Date().toISOString(),
-    });
-    saveLocalFriends(friends);
-  }
-
-  // Cloud sync
-  if (isCloudSyncableUser(userUid)) {
-    try {
-      await updateDoc(doc(db, 'friend_requests', requestId), {
-        status: 'accepted',
-        updatedAt: serverTimestamp(),
-      });
-
-      // Reciprocal friendship docs
-      await setDoc(doc(db, 'friends', `fr_${userUid}_${req.senderUid}`), {
+    const friends = getLocalFriends();
+    const relationId = `rel_${userUid}_${req.senderUid}`;
+    if (!friends.some((f) => f.friendUid === req.senderUid && (f.status as any) === 'accepted')) {
+      friends.unshift({
+        id: relationId,
         userId: userUid,
         friendUid: req.senderUid,
         friendUsername: req.senderUsername,
         friendDisplayName: req.senderDisplayName || req.senderUsername,
-        status: 'accepted',
-        createdAt: serverTimestamp(),
+        status: 'FRIENDS',
+        createdAt: new Date().toISOString(),
       });
-
-      await setDoc(doc(db, 'friends', `fr_${req.senderUid}_${userUid}`), {
-        userId: req.senderUid,
-        friendUid: userUid,
-        friendUsername: username,
-        friendDisplayName: (req as any).receiverDisplayName || username,
-        status: 'accepted',
-        createdAt: serverTimestamp(),
-      });
-    } catch (err: any) {
-      console.warn('Could not update friendship in Firestore:', err);
+      saveLocalFriends(friends);
     }
+    return { success: true };
   }
 
-  return { success: true };
+  try {
+    await runTransaction(db, async (transaction) => {
+      const reqRef = doc(db, 'friend_requests', requestId);
+      const reqSnap = await transaction.get(reqRef);
+      if (!reqSnap.exists()) {
+        throw new Error('Friend request not found.');
+      }
+
+      const reqData = reqSnap.data() as FriendRequest;
+      if (reqData.status === 'accepted') {
+        return; // already accepted
+      }
+
+      // Check blocks
+      const blockRef1 = doc(db, 'blocks', `${userUid}_${reqData.senderUid}`);
+      const blockRef2 = doc(db, 'blocks', `${reqData.senderUid}_${userUid}`);
+      const blockSnap1 = await transaction.get(blockRef1);
+      const blockSnap2 = await transaction.get(blockRef2);
+      if (blockSnap1.exists() || blockSnap2.exists()) {
+        throw new Error('Cannot accept friend request due to privacy settings.');
+      }
+
+      // Update request status to accepted
+      transaction.update(reqRef, {
+        status: 'accepted',
+        updatedAt: serverTimestamp(),
+      });
+
+      // Reciprocal friendship documents
+      const senderUid = reqData.senderUid;
+      const friendRef1 = doc(db, 'friends', `fr_${userUid}_${senderUid}`);
+      const friendRef2 = doc(db, 'friends', `fr_${senderUid}_${userUid}`);
+
+      // Get user profile names if available
+      const userRef = doc(db, 'users', userUid);
+      const userSnap = await transaction.get(userRef);
+      const userData = userSnap.data() || {};
+      const userDisplayName = userData.displayName || userData.name || username;
+
+      const senderDisplayName = reqData.senderDisplayName || reqData.senderUsername;
+
+      transaction.set(friendRef1, {
+        userId: userUid,
+        friendUid: senderUid,
+        friendUsername: reqData.senderUsername,
+        friendDisplayName: senderDisplayName,
+        status: 'accepted',
+        createdAt: serverTimestamp(),
+      });
+
+      transaction.set(friendRef2, {
+        userId: senderUid,
+        friendUid: userUid,
+        friendUsername: username,
+        friendDisplayName: userDisplayName,
+        status: 'accepted',
+        createdAt: serverTimestamp(),
+      });
+    });
+
+    // Update local lists
+    const localRequests = getLocalFriendRequests();
+    const req = localRequests.find((r) => r.id === requestId);
+    if (req) {
+      req.status = 'accepted';
+      saveLocalFriendRequests(localRequests);
+    }
+
+    const friends = getLocalFriends();
+    const targetReq = localRequests.find((r) => r.id === requestId);
+    if (targetReq && !friends.some((f) => f.friendUid === targetReq.senderUid)) {
+      friends.unshift({
+        id: `rel_${userUid}_${targetReq.senderUid}`,
+        userId: userUid,
+        friendUid: targetReq.senderUid,
+        friendUsername: targetReq.senderUsername,
+        friendDisplayName: targetReq.senderDisplayName || targetReq.senderUsername,
+        status: 'FRIENDS',
+        createdAt: new Date().toISOString(),
+      });
+      saveLocalFriends(friends);
+    }
+
+    return { success: true };
+  } catch (err: any) {
+    console.error('Atomic acceptFriendRequest failed:', err);
+    return { success: false, error: err.message || 'Failed to accept friend request.' };
+  }
+}
+
+/**
+ * Decline an incoming friend request
+ */
+export async function declineFriendRequest(
+  requestId: string,
+  userUid: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const localRequests = getLocalFriendRequests();
+    const req = localRequests.find((r) => r.id === requestId);
+    if (req) {
+      req.status = 'rejected';
+      saveLocalFriendRequests(localRequests);
+    }
+
+    if (isCloudSyncableUser(userUid)) {
+      await updateDoc(doc(db, 'friend_requests', requestId), {
+        status: 'rejected',
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return { success: true };
+  } catch (err: any) {
+    console.error('declineFriendRequest error:', err);
+    return { success: false, error: err.message || 'Failed to decline request.' };
+  }
+}
+
+/**
+ * Cancel an outgoing pending friend request
+ */
+export async function cancelFriendRequest(
+  requestId: string,
+  userUid: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const localRequests = getLocalFriendRequests();
+    const filtered = localRequests.filter((r) => r.id !== requestId);
+    saveLocalFriendRequests(filtered);
+
+    if (isCloudSyncableUser(userUid)) {
+      await deleteDoc(doc(db, 'friend_requests', requestId));
+    }
+    return { success: true };
+  } catch (err: any) {
+    console.error('cancelFriendRequest error:', err);
+    return { success: false, error: err.message || 'Failed to cancel request.' };
+  }
+}
+
+/**
+ * Synchronize friend requests for a user from Firestore
+ */
+export async function syncFriendRequestsFromCloud(userUid: string): Promise<FriendRequest[]> {
+  if (!isCloudSyncableUser(userUid)) {
+    return getLocalFriendRequests();
+  }
+
+  try {
+    const q1 = query(collection(db, 'friend_requests'), where('receiverUid', '==', userUid));
+    const q2 = query(collection(db, 'friend_requests'), where('senderUid', '==', userUid));
+    logFirestoreRead('socialService:syncFriendRequests', `friend_requests for ${userUid}`);
+    const [snap1, snap2] = await Promise.all([getDocs(q1), getDocs(q2)]);
+
+    const requestMap = new Map<string, FriendRequest>();
+    snap1.docs.forEach((d) => {
+      const data = d.data();
+      requestMap.set(d.id, {
+        id: d.id,
+        senderUid: data.senderUid,
+        senderUsername: data.senderUsername,
+        senderDisplayName: data.senderDisplayName,
+        receiverUid: data.receiverUid,
+        receiverUsername: data.receiverUsername,
+        status: data.status || 'pending',
+        createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+      });
+    });
+
+    snap2.docs.forEach((d) => {
+      const data = d.data();
+      if (!requestMap.has(d.id)) {
+        requestMap.set(d.id, {
+          id: d.id,
+          senderUid: data.senderUid,
+          senderUsername: data.senderUsername,
+          senderDisplayName: data.senderDisplayName,
+          receiverUid: data.receiverUid,
+          receiverUsername: data.receiverUsername,
+          status: data.status || 'pending',
+          createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+        });
+      }
+    });
+
+    const requests = Array.from(requestMap.values());
+    if (requests.length > 0) {
+      saveLocalFriendRequests(requests);
+      return requests;
+    }
+  } catch (err) {
+    console.warn('Failed syncing friend requests from cloud:', err);
+  }
+
+  return getLocalFriendRequests();
 }
 
 /**

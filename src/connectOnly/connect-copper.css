@@ -1,0 +1,221 @@
+/* Scoped Connect Copper UI (softer muted copper + warm obsidian, 320px-430px+ responsive) */
+
+.co-shell {
+  --co-copper: #c58b67;
+  --co-copper-soft: #d7a688;
+  --co-copper-deep: #8d5c3f;
+  --co-bg: #0b0908;
+  --co-card: rgba(24, 19, 17, 0.86);
+  --co-card-elevated: rgba(34, 26, 22, 0.9);
+  --co-border: rgba(197, 139, 103, 0.2);
+  --co-border-subtle: rgba(255, 255, 255, 0.08);
+  --co-text: #f5efeb;
+  --co-text-muted: rgba(245, 239, 235, 0.64);
+  width: 100%;
+  max-width: 720px;
+  min-width: 320px;
+  margin-inline: auto;
+  min-height: 100dvh;
+  padding: 14px 14px 104px;
+  color: var(--co-text);
+  background-color: var(--co-bg);
+  background-image:
+    radial-gradient(95% 42% at 50% 0%, rgba(168, 110, 74, 0.2) 0%, rgba(88, 56, 36, 0.08) 46%, rgba(11, 9, 8, 0) 78%);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans", system-ui, sans-serif;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+.co-shell *,
+.co-shell *::before,
+.co-shell *::after {
+  box-sizing: border-box;
+}
+
+.co-btn {
+  appearance: none;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.co-btn:focus-visible,
+.co-input:focus-visible {
+  outline: 2px solid var(--co-copper);
+  outline-offset: 2px;
+}
+
+.co-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 14px;
+}
+
+.co-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 5vw, 1.7rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.co-card {
+  background: var(--co-card);
+  border: 1px solid var(--co-border);
+  border-radius: 20px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.co-icon-btn {
+  min-width: 40px;
+  min-height: 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(197, 139, 103, 0.1);
+  border: 1px solid var(--co-border);
+  color: var(--co-text);
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.co-icon-btn:hover {
+  background: rgba(197, 139, 103, 0.2);
+}
+
+.co-icon-btn:active {
+  transform: scale(0.95);
+}
+
+.co-pill {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--co-border-subtle);
+  color: var(--co-text);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.co-pill:active {
+  transform: scale(0.97);
+}
+
+.co-copper-cta {
+  background: linear-gradient(180deg, #c98f6b 0%, #9b6747 100%);
+  border: 1px solid rgba(235, 198, 174, 0.34);
+  color: #140d09;
+  box-shadow: 0 6px 20px rgba(155, 103, 71, 0.26);
+}
+
+.co-copper-cta:hover {
+  filter: brightness(1.06);
+}
+
+.co-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: rgba(197, 139, 103, 0.08);
+  border: 1px solid var(--co-border);
+}
+
+.co-seg-item {
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--co-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.co-seg-item--active {
+  background: linear-gradient(180deg, #c58b67 0%, #976446 100%);
+  color: #130c08;
+}
+
+.co-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(12, 10, 9, 0.85);
+  border: 1px solid var(--co-border);
+  color: var(--co-text);
+  font-size: 0.88rem;
+  font-family: inherit;
+}
+
+.co-input::placeholder {
+  color: rgba(245, 239, 235, 0.42);
+}
+
+.co-participants-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 480px) {
+  .co-participants-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.co-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(5, 4, 3, 0.78);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+}
+
+@media (min-width: 520px) {
+  .co-modal-backdrop {
+    align-items: center;
+  }
+}
+
+.co-modal-panel {
+  width: 100%;
+  max-width: 420px;
+  max-height: 88dvh;
+  overflow-y: auto;
+  border-radius: 22px;
+  padding: 16px;
+  background: #15110f;
+  border: 1px solid rgba(197, 139, 103, 0.28);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.75);
+}
+
+.co-tabular {
+  font-variant-numeric: tabular-nums;
+}

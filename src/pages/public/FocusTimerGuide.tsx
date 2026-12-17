@@ -43,6 +43,7 @@ export default function FocusTimerGuide() {
   return (
     <div className="min-h-screen bg-[#0d0e12] text-white flex flex-col selection:bg-accent-primary selection:text-black">
       <SEO
+        path="/focus-timer"
         socialConfig={GUIDE_SOCIAL_REGISTRY['/focus-timer']}
         schema={breadcrumbSchema}
       />

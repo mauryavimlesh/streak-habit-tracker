@@ -43,6 +43,7 @@ export default function AnalyticsGuide() {
   return (
     <div className="min-h-screen bg-[#0d0e12] text-white flex flex-col selection:bg-accent-primary selection:text-black">
       <SEO
+        path="/analytics"
         socialConfig={GUIDE_SOCIAL_REGISTRY['/analytics']}
         schema={breadcrumbSchema}
       />

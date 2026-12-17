@@ -317,6 +317,161 @@
         "status": { "type": "string" }
       },
       "required": ["code", "inviterUid", "inviterUsername", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "1-to-1 and group chat conversations",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["direct", "group"] },
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "participantDetails": { "type": "object" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "adminUids": { "type": "array", "items": { "type": "string" } },
+        "isAccountabilityGroup": { "type": "boolean" },
+        "accountabilityGoal": { "type": "string" },
+        "lastMessage": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "participants", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Individual chat message",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderUsername": { "type": "string" },
+        "senderDisplayName": { "type": "string" },
+        "senderAvatarUrl": { "type": "string" },
+        "text": { "type": "string" },
+        "type": { "type": "string", "enum": ["text", "image", "voice", "file", "system", "progress_share"] },
+        "mediaUrl": { "type": "string" },
+        "replyTo": { "type": "object" },
+        "reactions": { "type": "object" },
+        "status": { "type": "string", "enum": ["sending", "sent", "delivered", "read"] },
+        "readBy": { "type": "array", "items": { "type": "string" } },
+        "isEdited": { "type": "boolean" },
+        "isPinned": { "type": "boolean" },
+        "progressData": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["conversationId", "senderUid", "senderUsername", "text", "type", "createdAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "WebRTC Voice & Video call signaling session",
+      "type": "object",
+      "properties": {
+        "callerUid": { "type": "string" },
+        "callerUsername": { "type": "string" },
+        "callerDisplayName": { "type": "string" },
+        "callerAvatarUrl": { "type": "string" },
+        "receiverUid": { "type": "string" },
+        "receiverUsername": { "type": "string" },
+        "receiverDisplayName": { "type": "string" },
+        "receiverAvatarUrl": { "type": "string" },
+        "type": { "type": "string", "enum": ["voice", "video"] },
+        "status": { "type": "string", "enum": ["ringing", "connected", "ended", "rejected", "missed", "busy"] },
+        "offer": { "type": "object" },
+        "answer": { "type": "object" },
+        "callerCandidates": { "type": "array" },
+        "receiverCandidates": { "type": "array" },
+        "durationSeconds": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerUid", "receiverUid", "type", "status", "createdAt"]
+    },
+    "CallHistory": {
+      "title": "CallHistory",
+      "description": "Historical call log records",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "peerUid": { "type": "string" },
+        "peerUsername": { "type": "string" },
+        "peerDisplayName": { "type": "string" },
+        "peerAvatarUrl": { "type": "string" },
+        "direction": { "type": "string", "enum": ["incoming", "outgoing"] },
+        "type": { "type": "string", "enum": ["voice", "video"] },
+        "status": { "type": "string", "enum": ["completed", "missed", "declined"] },
+        "durationSeconds": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "peerUid", "direction", "type", "status", "createdAt"]
+    },
+    "UserBlock": {
+      "title": "UserBlock",
+      "description": "User block records",
+      "type": "object",
+      "properties": {
+        "blockerUid": { "type": "string" },
+        "blockedUid": { "type": "string" },
+        "blockedUsername": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockerUid", "blockedUid", "createdAt"]
+    },
+    "UserReport": {
+      "title": "UserReport",
+      "description": "Abuse and moderation reports",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string" },
+        "reportedUid": { "type": "string" },
+        "reportedUsername": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["user", "message", "group", "call"] },
+        "targetId": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "reportedUid", "targetType", "category", "createdAt"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "Shared community and accountability challenges",
+      "type": "object",
+      "properties": {
+        "creatorUid": { "type": "string" },
+        "creatorUsername": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "durationDays": { "type": "number" },
+        "dailyTarget": { "type": "string" },
+        "participantsCount": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorUid", "title", "startDate", "durationDays", "createdAt"]
+    },
+    "ScienceBookmark": {
+      "title": "ScienceBookmark",
+      "description": "User saved scientific targets, protein structures, chemical compounds, and literature papers",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string", "enum": ["protein", "compound", "paper"] },
+        "title": { "type": "string" },
+        "identifier": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "meta": { "type": "object" },
+        "notes": { "type": "string" },
+        "linkedHabitName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "title", "identifier", "createdAt"]
     }
   },
   "firestore": {
@@ -375,6 +530,38 @@
     "invites/{inviteCode}": {
       "schema": { "$ref": "#/entities/Invite" },
       "description": "Unique invite links registry"
+    },
+    "conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "1:1 and group conversations"
+    },
+    "conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Conversation messages"
+    },
+    "calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "WebRTC Voice & Video call signaling"
+    },
+    "call_history/{historyId}": {
+      "schema": { "$ref": "#/entities/CallHistory" },
+      "description": "Logged call records"
+    },
+    "blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/UserBlock" },
+      "description": "Blocked user relationships"
+    },
+    "reports/{reportId}": {
+      "schema": { "$ref": "#/entities/UserReport" },
+      "description": "User-submitted moderation reports"
+    },
+    "challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/Challenge" },
+      "description": "Community and shared challenges"
+    },
+    "science_bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/ScienceBookmark" },
+      "description": "User saved scientific targets, protein structures, chemical compounds, and literature papers"
     }
   }
 }

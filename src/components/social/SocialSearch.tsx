@@ -1,14 +1,18 @@
-import React, { useState, useEffect } from 'react';
-import { Search, X, UserPlus } from 'lucide-react';
+import React from 'react';
+import { Search, X, UserPlus, Ban } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { searchPeople, PublicUserProfile } from '../../lib/usernameService';
+import { PublicUserProfile } from '../../lib/usernameService';
+import { useUserSearch } from '../../lib/searchService';
 import { FriendRelation, FriendRequest } from '../../lib/socialService';
+import FriendRequestStatusBadge from './FriendRequestStatusBadge';
 
 interface SocialSearchProps {
   friends: FriendRelation[];
   requests: FriendRequest[];
   onSendRequest: (targetUsername: string) => Promise<void>;
   currentUid?: string;
+  blockedUserIds?: Set<string>;
+  onUnblock?: (targetUid: string) => Promise<void>;
 }
 
 export default function SocialSearch({
@@ -16,36 +20,16 @@ export default function SocialSearch({
   requests,
   onSendRequest,
   currentUid,
+  blockedUserIds,
+  onUnblock,
 }: SocialSearchProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<PublicUserProfile[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-
-  // Debounced search query
-  useEffect(() => {
-    if (!searchQuery.trim() || searchQuery.trim().length < 2) {
-      setSearchResults([]);
-      setSearchError(null);
-      return;
-    }
-    setSearchError(null);
-    setIsSearching(true);
-
-    const timer = setTimeout(async () => {
-      try {
-        const results = await searchPeople(searchQuery, currentUid);
-        setSearchResults(results);
-      } catch (err) {
-        console.error('Search failed:', err);
-        setSearchError("Couldn't complete search. Try again.");
-      } finally {
-        setIsSearching(false);
-      }
-    }, 500); // 500ms debounce
-
-    return () => clearTimeout(timer);
-  }, [searchQuery, currentUid]);
+  const {
+    searchQuery,
+    setSearchQuery,
+    results: searchResults,
+    isLoading: isSearching,
+    error: searchError,
+  } = useUserSearch(currentUid, 350);
 
   return (
     <div className="p-4 rounded-[24px] bg-surface-card border border-[#1f232c] space-y-3 text-left">
@@ -66,7 +50,6 @@ export default function SocialSearch({
           <button
             onClick={() => {
               setSearchQuery('');
-              setSearchResults([]);
             }}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7d8495] hover:text-white"
           >
@@ -99,8 +82,11 @@ export default function SocialSearch({
         {!isSearching && searchResults.length > 0 && (
           <div className="p-1 rounded-xl bg-[#0e111a] border border-[#242c40] divide-y divide-white/5 max-h-56 overflow-y-auto">
             {searchResults.map((u) => {
-              const isAlreadyFriend = friends.some(f => f.friendUid === u.uid);
-              const isRequestPending = requests.some(r => r.receiverUid === u.uid && r.status === 'pending');
+              const isBlocked = blockedUserIds?.has(u.uid);
+              const isAlreadyFriend = friends.some((f) => f.friendUid === u.uid);
+              const outgoingRequest = requests.find((r) => r.receiverUid === u.uid && r.status === 'pending');
+              const incomingRequest = requests.find((r) => r.senderUid === u.uid && r.status === 'pending');
+              const isRequestPending = Boolean(outgoingRequest || incomingRequest);
               
               return (
                 <div
@@ -131,23 +117,38 @@ export default function SocialSearch({
                       </div>
                     </div>
                   </div>
-                  {isAlreadyFriend ? (
-                    <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/5 text-[#7d8495] text-[10px] font-bold">
-                      Friends
-                    </span>
-                  ) : isRequestPending ? (
-                    <span className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-400 text-[10px] font-bold">
-                      Pending
-                    </span>
-                  ) : (
-                    <button
-                      onClick={() => onSendRequest(u.username)}
-                      className="px-3 py-1.5 rounded-lg bg-accent-primary hover:bg-[#9eff38] text-black font-bold text-[10px] tracking-tight active:scale-95 transition-all cursor-pointer flex items-center gap-1"
-                    >
-                      <UserPlus className="w-3 h-3 stroke-[2.5]" />
-                      <span>Add</span>
-                    </button>
-                  )}
+
+                  <div className="flex items-center gap-2">
+                    {isBlocked ? (
+                      <div className="flex items-center gap-1.5">
+                        <FriendRequestStatusBadge status="blocked" size="sm" />
+                        {onUnblock && (
+                          <button
+                            onClick={() => onUnblock(u.uid)}
+                            className="px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/10 text-white/70 hover:text-white text-[10px] font-medium transition-colors cursor-pointer"
+                          >
+                            Unblock
+                          </button>
+                        )}
+                      </div>
+                    ) : isAlreadyFriend ? (
+                      <FriendRequestStatusBadge status="accepted" size="sm" customLabel="Accepted" />
+                    ) : isRequestPending ? (
+                      <FriendRequestStatusBadge
+                        status="pending"
+                        size="sm"
+                        customLabel={incomingRequest ? "Incoming" : "Pending"}
+                      />
+                    ) : (
+                      <button
+                        onClick={() => onSendRequest(u.username)}
+                        className="px-3 py-1.5 rounded-lg bg-accent-primary hover:bg-[#9eff38] text-black font-bold text-[10px] tracking-tight active:scale-95 transition-all cursor-pointer flex items-center gap-1 shadow-xs"
+                      >
+                        <UserPlus className="w-3 h-3 stroke-[2.5]" />
+                        <span>Add</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}

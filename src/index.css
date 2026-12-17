@@ -106,6 +106,65 @@
     transform: scale(0.985);
   }
 
+  .gsi-material-button {
+    user-select: none;
+    -webkit-user-select: none;
+    appearance: none;
+    background-color: #ffffff;
+    border: 1px solid #747775;
+    border-radius: 9999px;
+    box-sizing: border-box;
+    color: #1f1f1f;
+    cursor: pointer;
+    font-family: "Roboto", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    height: 44px;
+    letter-spacing: 0.25px;
+    outline: none;
+    overflow: hidden;
+    padding: 0 18px;
+    position: relative;
+    text-align: center;
+    transition: background-color 0.2s, box-shadow 0.2s;
+    vertical-align: middle;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .gsi-material-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .gsi-material-button:hover:not(:disabled) {
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
+    background-color: #f8f9fa;
+  }
+
+  .gsi-material-button .gsi-material-button-content-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    position: relative;
+    width: 100%;
+  }
+
+  .gsi-material-button .gsi-material-button-icon {
+    height: 20px;
+    width: 20px;
+    flex-shrink: 0;
+  }
+
+  .gsi-material-button .gsi-material-button-contents {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* Backdrop filter utilities */
   .backdrop-glass-sm {
     backdrop-filter: blur(12px) saturate(160%);

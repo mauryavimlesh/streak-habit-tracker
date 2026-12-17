@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "STREAK",
-  "short_name": "STREAK",
-  "description": "A minimalist habit and productivity tracker for building consistency with streak tracking, sleep logs, and AI coaching.",
+  "name": "STREAKLOOP",
+  "short_name": "STREAKLOOP",
+  "description": "A minimalist habit and productivity tracker for building consistency with streak tracking, goal milestones, and AI coaching.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

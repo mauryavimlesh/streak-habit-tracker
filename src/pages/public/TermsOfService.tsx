@@ -29,6 +29,7 @@ export default function TermsOfService() {
   return (
     <div className="min-h-screen bg-[#0d0e12] text-white flex flex-col selection:bg-accent-primary selection:text-black">
       <SEO
+        path="/terms"
         socialConfig={GUIDE_SOCIAL_REGISTRY['/terms']}
         schema={breadcrumbSchema}
       />

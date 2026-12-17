@@ -7,6 +7,7 @@ Allow: /tasks
 Allow: /focus-timer
 Allow: /journal
 Allow: /analytics
+Allow: /calendar
 Allow: /ai-coach
 Allow: /about
 Allow: /support
@@ -19,6 +20,7 @@ Allow: /*.png$
 Allow: /*.jpg$
 Allow: /*.svg$
 Allow: /*.ico$
+Allow: /*.webmanifest$
 
 # Disallow private user-authenticated application routes & API endpoints
 Disallow: /api/
@@ -30,6 +32,8 @@ Disallow: /reminders
 Disallow: /onboarding
 Disallow: /feedback
 Disallow: /login
+Disallow: /social
+Disallow: /invite/
 
 # Sitemap
 Sitemap: https://streakloop.vercel.app/sitemap.xml

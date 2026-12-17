@@ -2,7 +2,9 @@ import "dotenv/config";
 import express from 'express';
 import { GoogleGenAI } from '@google/genai';
 import path from 'path';
+import fs from 'fs';
 import { generateFallbackCoaching } from './api/fallback-coach';
+import { GUIDE_SOCIAL_REGISTRY, generateSocialMetadata } from './src/lib/seo/socialMetadata';
 
 const app = express();
 
@@ -449,10 +451,87 @@ async function startServer() {
       server: { middlewareMode: true },
       appType: 'spa',
     });
+
+    // Development SEO Middleware to inject route-specific canonicals and titles
+    app.use(async (req, res, next) => {
+      if (req.method === 'GET' && !req.path.startsWith('/api') && !req.path.includes('.')) {
+        try {
+          const pathKey = req.path === '/' ? '/' : req.path.replace(/\/$/, '');
+          const { GUIDE_SOCIAL_REGISTRY, generateSocialMetadata } = await import('./src/lib/seo/socialMetadata');
+          const config = GUIDE_SOCIAL_REGISTRY[pathKey];
+
+          if (config) {
+            const rawIndexHtml = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf-8');
+            let transformedHtml = await vite.transformIndexHtml(req.originalUrl, rawIndexHtml);
+            const meta = generateSocialMetadata(config);
+
+            // Replace <title>, description, canonical and OG tags
+            transformedHtml = transformedHtml.replace(/<title>[^<]*<\/title>/i, `<title>${meta.title}</title>`);
+            transformedHtml = transformedHtml.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${meta.description}" />`);
+            transformedHtml = transformedHtml.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${meta.canonicalUrl}" />`);
+            transformedHtml = transformedHtml.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${meta.canonicalUrl}" />`);
+            transformedHtml = transformedHtml.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${meta.title}" />`);
+            transformedHtml = transformedHtml.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${meta.description}" />`);
+
+            return res.status(200).set({ 'Content-Type': 'text/html' }).end(transformedHtml);
+          }
+        } catch (devSeoErr) {
+          console.warn('[Dev SEO Middleware Warning]:', devSeoErr);
+        }
+      }
+      next();
+    });
+
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(path.join(process.cwd(), 'dist')));
-    app.get('*', (req, res) => {
+    app.use(express.static(path.join(process.cwd(), 'dist'), { index: false }));
+    app.get('*', async (req, res) => {
+      try {
+        const cleanPath = req.path === '/' ? '' : req.path.replace(/^\/|\/$/g, '');
+        
+        // 1. If static prerendered HTML file exists (e.g. dist/habits/index.html), serve it directly
+        if (cleanPath) {
+          const directPrerenderPath = path.join(process.cwd(), 'dist', cleanPath, 'index.html');
+          if (fs.existsSync(directPrerenderPath)) {
+            return res.sendFile(directPrerenderPath);
+          }
+        }
+
+        const indexHtmlPath = path.join(process.cwd(), 'dist', 'index.html');
+        if (fs.existsSync(indexHtmlPath)) {
+          let html = fs.readFileSync(indexHtmlPath, 'utf-8');
+          
+          const pathKey = req.path === '/' ? '/' : req.path.replace(/\/$/, '');
+          const { GUIDE_SOCIAL_REGISTRY, generateSocialMetadata } = await import('./src/lib/seo/socialMetadata');
+          const config = GUIDE_SOCIAL_REGISTRY[pathKey];
+          
+          if (config) {
+            const meta = generateSocialMetadata(config);
+            
+            // 1. Replace <title>
+            html = html.replace(/<title>[^<]*<\/title>/i, `<title>${meta.title}</title>`);
+            
+            // 2. Replace <meta name="description">
+            html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${meta.description}" />`);
+            
+            // 3. Replace <link rel="canonical">
+            html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${meta.canonicalUrl}" />`);
+            
+            // 4. Replace Open Graph properties
+            html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${meta.canonicalUrl}" />`);
+            html = html.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${meta.title}" />`);
+            html = html.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${meta.description}" />`);
+            
+            // 5. Replace Twitter properties
+            html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:title" content="${meta.title}" />`);
+            html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:description" content="${meta.description}" />`);
+          }
+          
+          return res.send(html);
+        }
+      } catch (err) {
+        console.error('[SEO Compiler Error]:', err);
+      }
       res.sendFile(path.join(process.cwd(), 'dist', 'index.html'));
     });
   }

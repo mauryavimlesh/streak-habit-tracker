@@ -47,6 +47,7 @@ export default function HelpSupport() {
   return (
     <div className="flex flex-col min-h-screen bg-background text-white pb-24">
       <SEO
+        path="/support"
         socialConfig={GUIDE_SOCIAL_REGISTRY['/support']}
       />
       {/* Header */}

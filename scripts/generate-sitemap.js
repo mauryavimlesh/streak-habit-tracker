@@ -84,6 +84,12 @@ const PUBLIC_PAGE_REGISTRY = {
     changefreq: 'weekly',
     name: 'Habit Consistency Heatmap & Analytics Guide',
   },
+  'CalendarGuide': {
+    route: '/calendar',
+    priority: '0.8',
+    changefreq: 'weekly',
+    name: 'Calendar & Daily Routine Planner Guide',
+  },
   'AICoachGuide': {
     route: '/ai-coach',
     priority: '0.8',
@@ -94,7 +100,7 @@ const PUBLIC_PAGE_REGISTRY = {
     route: '/about',
     priority: '0.7',
     changefreq: 'monthly',
-    name: 'About STREAK — Philosophy & Mission',
+    name: 'About STREAKLOOP — Philosophy & Mission',
   },
   'HelpSupport': {
     route: '/support',
@@ -127,6 +133,9 @@ const PROTECTED_COMPONENTS = new Set([
   'Analytics',
   'Journal',
   'AICoach',
+  'GoalDetail',
+  'Social',
+  'InviteLanding',
 ]);
 
 /**
@@ -327,7 +336,7 @@ ${urlEntries}
  */
 export function generateSitemapFile(customPagesDir = pagesDir, domain = DOMAIN) {
   console.log('='.repeat(70));
-  console.log('  STREAK Dynamic Sitemap Generator');
+  console.log('  STREAKLOOP Dynamic Sitemap Generator');
   console.log(`  Scanning Directory: ${path.relative(rootDir, customPagesDir)}`);
   console.log(`  Target Domain:     ${domain}`);
   console.log('='.repeat(70));

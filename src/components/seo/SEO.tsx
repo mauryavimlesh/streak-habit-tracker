@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import {
   injectSocialMetadata,
   GuideSocialConfig,
-  BASE_SITE_URL,
+  getSiteDomain,
   DEFAULT_OG_IMAGE,
 } from '../../lib/seo/socialMetadata';
 
@@ -10,6 +10,7 @@ export interface SEOProps {
   title?: string;
   description?: string;
   canonical?: string;
+  path?: string;
   noindex?: boolean;
   ogType?: 'website' | 'article';
   ogImage?: string;
@@ -20,14 +21,29 @@ export interface SEOProps {
   socialConfig?: GuideSocialConfig;
 }
 
-const DEFAULT_TITLE = 'STREAK — Habit Tracker, Goals & Productivity App';
+const DEFAULT_TITLE = 'STREAKLOOP — Habit Tracker & Productivity App';
 const DEFAULT_DESC =
-  'Build better habits, track your streaks, manage goals and tasks, journal your progress, and stay focused with STREAK.';
+  'Build better habits, track your streaks, manage goals and tasks, journal your progress, and stay focused with STREAKLOOP.';
+export const BASE_CANONICAL_DOMAIN = 'https://streakloop.vercel.app';
+
+export function formatCanonicalUrl(pathOrUrl?: string): string {
+  if (!pathOrUrl) {
+    return `${BASE_CANONICAL_DOMAIN}/`;
+  }
+  if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
+    return pathOrUrl;
+  }
+  const cleanPath = pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`;
+  return cleanPath === '/'
+    ? `${BASE_CANONICAL_DOMAIN}/`
+    : `${BASE_CANONICAL_DOMAIN}${cleanPath.replace(/\/$/, '')}`;
+}
 
 export function SEO({
   title,
   description = DEFAULT_DESC,
   canonical,
+  path,
   noindex = false,
   ogType = 'website',
   ogImage = DEFAULT_OG_IMAGE,
@@ -52,9 +68,15 @@ export function SEO({
     if (noindex) {
       setMeta('name', 'robots', 'noindex, nofollow');
       const finalTitle = title
-        ? (title.includes('STREAK') ? title : `${title} — STREAK`)
+        ? (title.includes('STREAKLOOP') ? title : `${title} — STREAKLOOP`)
         : DEFAULT_TITLE;
       document.title = finalTitle;
+
+      // Remove any canonical link when page is private/noindex to avoid false canonical signals
+      const canonicalEl = document.querySelector('link[rel="canonical"]');
+      if (canonicalEl) {
+        canonicalEl.remove();
+      }
     } else {
       setMeta(
         'name',
@@ -62,11 +84,11 @@ export function SEO({
         'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
       );
 
-      // Determine path
-      const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
-      const finalCanonical = canonical || `${BASE_SITE_URL}${currentPath === '/' ? '/' : currentPath.replace(/\/$/, '')}`;
+      // Determine path and canonical URL dynamically
+      const targetPath = path || socialConfig?.path || (typeof window !== 'undefined' ? window.location.pathname : '/');
+      const finalCanonical = canonical || formatCanonicalUrl(targetPath);
 
-      const config: GuideSocialConfig = socialConfig || {
+      const baseConfig: GuideSocialConfig = socialConfig || {
         title: title || DEFAULT_TITLE,
         description,
         path: finalCanonical,
@@ -77,8 +99,15 @@ export function SEO({
         section,
       };
 
+      const resolvedConfig: GuideSocialConfig = {
+        ...baseConfig,
+        ...(title ? { title } : {}),
+        ...(description && description !== DEFAULT_DESC ? { description } : {}),
+        path: finalCanonical,
+      };
+
       // Injects all Open Graph, Twitter, and canonical tags
-      injectSocialMetadata(config);
+      injectSocialMetadata(resolvedConfig);
     }
 
     // 2. Dynamic Schema.org JSON-LD
@@ -99,6 +128,7 @@ export function SEO({
     title,
     description,
     canonical,
+    path,
     noindex,
     ogType,
     ogImage,
