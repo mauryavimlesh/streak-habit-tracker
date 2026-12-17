@@ -95,14 +95,14 @@ export default function More() {
 
   // Compact rows under APP
   const appItems = [
-    { id: 'themes', label: 'Themes & Appearance', icon: Palette, color: 'text-cyan-400', bg: 'bg-cyan-400/15', path: '/themes' },
+    { id: 'themes', label: 'Themes & Appearance', icon: Palette, color: 'text-accent-primary', bg: 'bg-cyan-400/15', path: '/themes' },
     { id: 'sync', label: 'Backup & Cloud Sync', icon: Cloud, color: 'text-blue-500', bg: 'bg-blue-500/15', path: '/sync' },
     { id: 'settings', label: 'Settings', icon: Settings, color: 'text-indigo-400', bg: 'bg-indigo-400/15', path: '/settings' },
     { id: 'help', label: 'Help & Support', icon: HelpCircle, color: 'text-blue-300', bg: 'bg-blue-300/15', path: '/support' },
   ];
 
   return (
-    <div className="p-4 pb-28 space-y-5 max-w-md mx-auto relative">
+    <div className="cu-more p-4 pb-32 space-y-5 max-w-md mx-auto relative">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-[#1e2330] border border-accent-primary/40 text-white px-4 py-2 rounded-full shadow-2xl flex items-center gap-2 text-xs font-semibold animate-in fade-in slide-in-from-top-4">
@@ -113,23 +113,23 @@ export default function More() {
 
       {/* Header */}
       <header className="flex items-center justify-between pt-1 mb-1">
-        <h1 className="text-xl font-bold text-white tracking-tight">More</h1>
+        <h1 className="text-2xl font-semibold text-white tracking-tight">More</h1>
         <div className="flex items-center gap-2">
-          <button
+          <button aria-label="Reminders"
             onClick={() => {
               triggerHaptic('tap');
               navigate('/reminders');
             }}
-            className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-text-secondary hover:text-white transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-text-secondary hover:text-white transition-colors cursor-pointer"
           >
             <Bell className="w-4 h-4" />
           </button>
-          <button
+          <button aria-label="Settings"
             onClick={() => {
               triggerHaptic('tap');
               navigate('/settings');
             }}
-            className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-text-secondary hover:text-white transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-text-secondary hover:text-white transition-colors cursor-pointer"
           >
             <SettingsIcon className="w-4 h-4" />
           </button>
@@ -142,7 +142,7 @@ export default function More() {
           triggerHaptic('tap');
           setIsEditModalOpen(true);
         }}
-        className="p-4 rounded-[24px] bg-surface-card border border-[#1f232c] hover:border-accent-primary/40 cursor-pointer transition-all shadow-sm group active:scale-[0.99] space-y-3"
+        className="cu-profile p-4 rounded-[24px] bg-surface-card border border-[#1f232c] hover:border-accent-primary/40 cursor-pointer transition-all shadow-sm group active:scale-[0.99] space-y-3"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -157,7 +157,7 @@ export default function More() {
                   setIsEditModalOpen(true);
                 }}
               />
-              <div className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full bg-[#141822] border border-accent-primary/40 text-[9px] font-bold text-accent-primary leading-none shadow">
+              <div className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full bg-surface-secondary border border-accent-primary/40 text-[9px] font-bold text-accent-primary leading-none shadow">
                 Lv.{levelInfo.level}
               </div>
             </div>
@@ -167,12 +167,12 @@ export default function More() {
                 <span>{displayName}</span>
               </h2>
               {isGuest ? (
-                <p className="text-xs text-accent-primary font-medium mt-0.5 flex items-center gap-1.5">
+                <p className="text-xs text-accent-primary font-medium mt-0.5 flex flex-wrap items-center gap-1.5">
                   <span>Guest Account</span>
-                  <span className="text-[10px] text-[#8c94a8]">· Sign up to claim handle</span>
+                  <span className="text-xs text-[#8c94a8]">· Sign up to claim handle</span>
                 </p>
               ) : (
-                <p className="text-xs font-mono text-cyan-400 font-semibold mt-0.5">
+                <p className="text-xs text-accent-primary font-semibold mt-0.5">
                   @{username}
                 </p>
               )}
@@ -180,7 +180,7 @@ export default function More() {
           </div>
 
           <div className="flex items-center gap-1 text-[#7d8495] group-hover:text-white transition-colors">
-            <span className="text-[11px] font-semibold text-accent-primary/80 group-hover:text-accent-primary">
+            <span className="text-xs font-semibold text-accent-primary/80 group-hover:text-accent-primary">
               Edit Profile
             </span>
             <ChevronRight className="w-4 h-4" />
@@ -188,19 +188,19 @@ export default function More() {
         </div>
 
         {/* Level, XP, Streak Badges */}
-        <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px]">
+        <div className="pt-3 border-t border-white/10 flex flex-wrap gap-2 items-center justify-between text-xs">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 font-semibold border border-amber-500/20">
               <Flame className="w-3 h-3 fill-amber-400 text-amber-400" />
               {currentStreak}d Streak
             </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 font-semibold border border-cyan-500/20">
-              <Zap className="w-3 h-3 text-cyan-400" />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-primary/10 text-accent-primary font-semibold border border-accent-primary/20">
+              <Zap className="w-3 h-3 text-accent-primary" />
               {lifetimeXP.toLocaleString()} XP
             </span>
           </div>
 
-          <span className="text-[10px] text-[#7d8495]">
+          <span className="text-xs text-[#7d8495]">
             {user && !user.isAnonymous ? 'Personal Plan · In Sync' : 'Guest Mode'}
           </span>
         </div>
@@ -208,7 +208,7 @@ export default function More() {
 
       {/* 2. CONNECT: ONE PRIMARY SOCIAL ENTRY */}
       <section className="space-y-1.5">
-        <h3 className="text-[11px] font-bold text-[#8c94a8] uppercase tracking-wider px-2">
+        <h3 className="text-xs font-bold text-[#8c94a8] uppercase tracking-wider px-2">
           Connect
         </h3>
 
@@ -226,7 +226,7 @@ export default function More() {
                 <h4 className="text-[15px] font-bold text-white group-hover:text-accent-primary transition-colors">
                   Friends
                 </h4>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-primary/15 text-accent-primary border border-accent-primary/25">
+                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-accent-primary/15 text-accent-primary border border-accent-primary/25">
                   {friendsCount > 0
                     ? `${friendsCount} friend${friendsCount === 1 ? '' : 's'}${sharedHabitsCount > 0 ? ` · ${sharedHabitsCount} shared` : ''}`
                     : 'Build your circle'}
@@ -244,10 +244,10 @@ export default function More() {
 
       {/* 3. PERSONAL (Compact Rows) */}
       <section className="space-y-1.5">
-        <h3 className="text-[11px] font-bold text-[#8c94a8] uppercase tracking-wider px-2">
+        <h3 className="text-xs font-bold text-[#8c94a8] uppercase tracking-wider px-2">
           Personal
         </h3>
-        <div className="bg-surface-card border border-[#1f232c] rounded-[22px] p-1.5 divide-y divide-[#1e222c] shadow-sm">
+        <div className="bg-surface-card border border-[#1f232c] rounded-[22px] p-1.5 divide-y divide-border shadow-sm">
           {personalItems.map((item) => (
             <button
               key={item.id}
@@ -255,17 +255,17 @@ export default function More() {
                 triggerHaptic('tap');
                 navigate(item.path);
               }}
-              className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-[#181c26] transition-colors group cursor-pointer"
+              className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-surface-secondary transition-colors group cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${item.bg} ${item.color}`}>
+                <div className={`cu-glyph w-10 h-10 rounded-2xl flex items-center justify-center ${item.bg} ${item.color}`}>
                   <item.icon className="w-4 h-4" />
                 </div>
                 <div className="flex flex-col items-start text-left">
-                  <span className="text-[13px] font-medium text-white/90 group-hover:text-white transition-colors">
+                  <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
                     {item.label}
                   </span>
-                  {item.sub && <span className="text-[10px] text-[#7d8495]">{item.sub}</span>}
+                  {item.sub && <span className="text-xs text-[#7d8495]">{item.sub}</span>}
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-[#7d8495] group-hover:text-white transition-colors" />
@@ -276,10 +276,10 @@ export default function More() {
 
       {/* 4. APP (Compact Rows) */}
       <section className="space-y-1.5">
-        <h3 className="text-[11px] font-bold text-[#8c94a8] uppercase tracking-wider px-2">
+        <h3 className="text-xs font-bold text-[#8c94a8] uppercase tracking-wider px-2">
           App
         </h3>
-        <div className="bg-surface-card border border-[#1f232c] rounded-[22px] p-1.5 divide-y divide-[#1e222c] shadow-sm">
+        <div className="bg-surface-card border border-[#1f232c] rounded-[22px] p-1.5 divide-y divide-border shadow-sm">
           {appItems.map((item) => (
             <button
               key={item.id}
@@ -287,13 +287,13 @@ export default function More() {
                 triggerHaptic('tap');
                 navigate(item.path);
               }}
-              className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-[#181c26] transition-colors group cursor-pointer"
+              className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-surface-secondary transition-colors group cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${item.bg} ${item.color}`}>
+                <div className={`cu-glyph w-10 h-10 rounded-2xl flex items-center justify-center ${item.bg} ${item.color}`}>
                   <item.icon className="w-4 h-4" />
                 </div>
-                <span className="text-[13px] font-medium text-white/90 group-hover:text-white transition-colors">
+                <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
                   {item.label}
                 </span>
               </div>

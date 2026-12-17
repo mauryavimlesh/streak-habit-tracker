@@ -26,6 +26,7 @@
   --color-accent-cyan: #22d3ee;
   --color-accent-violet: #a855f7;
   --color-accent-orange: #f97316;
+  --color-accent-pink: #fb618c;
 }
 
 @layer base {
@@ -436,3 +437,120 @@ nav[data-pwa-bottom-nav] {
 .action-sheet {
   padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
 }
+
+
+/* Keep text consistent across native Android controls and portal dialogs. */
+body, button, input, textarea, select {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+:root[data-resolved-theme="dark"] {
+  color-scheme: dark;
+  --copper-panel: radial-gradient(ellipse at top left, #58260f88, transparent 80%), linear-gradient(115deg,#271309,#140a06);
+  --copper-edge: inset 0 1px #ffdbb813, 0 8px 24px #05010033;
+}
+[data-resolved-theme="dark"] :is(.bg-background, .cu-more) {
+  background-image: radial-gradient(ellipse 95% 440px at 0 0,#53200855,transparent);
+}
+[data-resolved-theme="dark"] :is(.apple-card,div.bg-surface-card,section.bg-surface-card,.cu-editor>div>div.space-y-4) {
+  background-image:var(--copper-panel);
+  box-shadow:var(--copper-edge);
+}
+[data-resolved-theme="dark"] .cu-more .cu-profile {
+  background-image:radial-gradient(ellipse at 0 0,#8b3c16bb,transparent 78%),linear-gradient(120deg,#3c190b,#160a05);
+}
+.cu-profile :is(h2,p) {overflow-wrap:anywhere}
+.cu-profile>div:first-child {gap:10px;flex-wrap:wrap}
+.cu-profile>div:first-child>div:first-child {min-width:0;max-width:100%}
+.cu-profile>div:first-child>div:first-child>div:first-child {flex-shrink:0}
+.cu-more .cu-glyph {
+  color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 13%,transparent);
+  border:1px solid color-mix(in srgb,var(--accent) 16%,transparent);
+}
+.cu-editor>div>div.space-y-4 {
+  border:1px solid var(--border);border-radius:24px;padding:16px;
+}
+.cu-editor header {padding-top:calc(12px + env(safe-area-inset-top));gap:8px}
+.cu-editor header button {min-height:44px}
+.cu-editor label {letter-spacing:.04em;font-size:12px}
+.cu-editor :is(input,textarea,select) {font-size:16px;min-width:0}
+.cu-editor :is(input,textarea,select):focus {
+  border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)
+}
+.cu-save {padding:0 18px;background:var(--accent);color:var(--accent-contrast);border-radius:32px}
+[data-accent="orange"] :is(.cu-save,button.bg-accent-primary:not([aria-pressed])) {
+  background-image:linear-gradient(#ffaf70,#ff8534);
+  color:#260d02;box-shadow:inset 0 1px #ffdfc177,0 5px 16px #c04d1029;
+}
+@media(max-width:360px){
+  .cu-editor>div>div.space-y-4{padding:12px}
+  .cu-editor .grid-cols-2>button{padding:9px}
+  .cu-more section button{padding-inline:7px}
+}
+
+[data-resolved-theme="dark"] :is(
+  [class~="text-[#7d8495]"],
+  [class~="text-[#8c94a8]"],
+  [class~="text-[#8c94a5]"],
+  [class~="text-[#8c94a6]"],
+  [class~="text-[#555f75]"],
+  [class~="text-[#828899]"],
+  [class~="text-[#9ba3b5]"]
+) { color: var(--text-muted); }
+
+[data-resolved-theme="dark"] :is(
+  [class~="placeholder-[#7d8495]"],
+  [class~="placeholder-[#8c94a8]"]
+)::placeholder { color: var(--text-muted); }
+
+[data-resolved-theme="dark"] :is(
+  [class~="bg-[#0d0e12]"],
+  [class~="bg-[#0b0e13]"],
+  [class~="bg-[#0b0c10]"],
+  [class~="bg-[#0d0f14]"]
+) { background-color: var(--background); }
+
+[data-resolved-theme="dark"] :is(
+  [class~="bg-[#181c25]"],
+  [class~="bg-[#1a1d27]"],
+  [class~="bg-[#16181f]"],
+  [class~="bg-[#12151c]"],
+  [class~="bg-[#12151d]"],
+  [class~="bg-[#13161d]"],
+  [class~="bg-[#13151b]"],
+  [class~="bg-[#141822]"],
+  [class~="bg-[#161a22]"],
+  [class~="bg-[#1e2330]"],
+  [class~="bg-[#1a1d25]"],
+  [class~="bg-[#151820]"],
+  [class~="bg-[#1e222c]"],
+  [class~="bg-[#161922]"],
+  [class~="bg-[#14171f]"],
+  [class~="bg-[#181c26]"]
+) { background-color: var(--surface); }
+
+[data-resolved-theme="dark"] :is(
+  [class~="border-[#1f232c]"],
+  [class~="border-[#262c3b]"],
+  [class~="border-[#262c3d]"],
+  [class~="border-[#232836]"],
+  [class~="border-[#222736]"],
+  [class~="border-[#2d3444]"],
+  [class~="border-[#1e222c]"]
+) { border-color: var(--border); }
+
+[data-resolved-theme="dark"] :is(
+  [class~="text-[#a5ff36]"],
+  [class~="text-[#9eff38]"],
+  [class~="text-[#8cee28]"]
+) { color: var(--accent); }
+
+[data-resolved-theme="dark"] :is(
+  [class~="bg-[#a5ff36]"],
+  [class~="bg-[#9eff38]"]
+) { background-color: var(--accent); }
+
+[data-resolved-theme="dark"] :is(
+  [class~="border-[#a5ff36]"],
+  [class~="border-[#9eff38]"]
+) { border-color: var(--accent); }

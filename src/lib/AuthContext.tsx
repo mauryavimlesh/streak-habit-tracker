@@ -5,7 +5,7 @@ import { User, onAuthStateChanged, signOut as fbSignOut } from 'firebase/auth';
 import { auth, db } from './firebase';
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { clearAllLocalData } from './settingsService';
-import { saveAppearanceSettings, applyAppearanceSettings } from './themeService';
+import { saveAppearanceSettings, readAppearanceSettings } from './themeService';
 import { syncLocalToCloud } from './habitService';
 import { syncLocalTasksToCloud } from './taskService';
 import { syncLocalJournalToCloud } from './journalService';
@@ -472,9 +472,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           localStorage.setItem(LOCAL_STORAGE_PROFILE_KEY, JSON.stringify(next));
           localStorage.setItem(LOCAL_STORAGE_ONBOARDING_KEY, String(complete));
           if (data.appearancePreference) {
-            const theme = JSON.parse(data.appearancePreference);
-            saveAppearanceSettings(theme);
-            applyAppearanceSettings(theme);
+            saveAppearanceSettings(readAppearanceSettings(data.appearancePreference));
           }
         } catch { /* Profile is still available in memory. */ }
       };

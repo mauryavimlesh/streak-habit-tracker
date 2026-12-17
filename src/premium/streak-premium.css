@@ -901,3 +901,11 @@
 .sp-dock-btn:not(.sp-dock-btn--active){background:#fff1;color:#f5e6d9}
 .sp-dock-btn--active{background:linear-gradient(#ff883c,#da5005)}
 .sp-dock-btn--active svg{fill:#fff3}
+
+[data-resolved-theme="dark"] .sp-shell:is(.sp-shell--oled,.sp-shell--amber) {
+  background:radial-gradient(ellipse 110% 430px at 0 0,#60250988,transparent),#0d0604;
+}
+[data-resolved-theme="dark"] .sp-shell .sp-stat-card {
+  background-image:var(--copper-panel);
+  border-color:var(--border);
+}

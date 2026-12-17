@@ -27,8 +27,8 @@ const ALL_THEME_ITEMS: ThemeItem[] = [
     id: 'system',
     name: 'System',
     desc: 'Follows your device settings',
-    bgPreview: '#0d0e12',
-    surfacePreview: '#13151b',
+    bgPreview: '#0d0604',
+    surfacePreview: '#21110b',
   },
   {
     id: 'light',
@@ -39,10 +39,10 @@ const ALL_THEME_ITEMS: ThemeItem[] = [
   },
   {
     id: 'dark',
-    name: 'Obsidian Dark',
-    desc: 'Default calm & high-contrast dark',
-    bgPreview: '#0d0e12',
-    surfacePreview: '#13151b',
+    name: 'Espresso',
+    desc: 'Warm brown glass and copper highlights',
+    bgPreview: '#0d0604',
+    surfacePreview: '#21110b',
   },
   {
     id: 'oled',
@@ -96,7 +96,7 @@ const ALL_THEME_ITEMS: ThemeItem[] = [
 ];
 
 const ACCENT_LIST: { id: AccentColor; label: string; hex: string }[] = [
-  { id: 'lime', label: 'Signature', hex: '#8cee28' },
+  { id: 'lime', label: 'Lime', hex: '#8cee28' },
   { id: 'cyan', label: 'Cyan', hex: '#22d3ee' },
   { id: 'teal', label: 'Teal', hex: '#10b981' },
   { id: 'blue', label: 'Ocean', hex: '#3b82f6' },
@@ -105,7 +105,7 @@ const ACCENT_LIST: { id: AccentColor; label: string; hex: string }[] = [
   { id: 'purple', label: 'Purple', hex: '#a855f7' },
   { id: 'pink', label: 'Neon', hex: '#ec4899' },
   { id: 'amber', label: 'Golden', hex: '#f59e0b' },
-  { id: 'orange', label: 'Amber', hex: '#f97316' },
+  { id: 'orange', label: 'Copper', hex: '#ff924d' },
   { id: 'red', label: 'Crimson', hex: '#ef4444' },
 ];
 
@@ -119,11 +119,11 @@ export default function ThemesAppearance() {
   }, []);
 
   const handleUpdate = (updates: Partial<AppearanceSettings>) => {
-    const updated = { ...settings, ...updates };
+    const updated = { ...settings, ...updates, paletteVersion: 2 };
     setSettings(updated);
     saveAppearanceSettings(updated);
     if (updateProfile) {
-      updateProfile({ appearancePreference: updated.theme }).catch(() => {});
+      updateProfile({ appearancePreference: JSON.stringify(updated) }).catch(() => {});
     }
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
@@ -389,3 +389,4 @@ export default function ThemesAppearance() {
     </div>
   );
 }
+

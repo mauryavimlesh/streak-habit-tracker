@@ -48,7 +48,7 @@ export default function CreateHabit() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [selectedIcon, setSelectedIcon] = useState(HABIT_ICONS[0].id);
-  const [selectedColor, setSelectedColor] = useState(HABIT_COLORS[0].id);
+  const [selectedColor, setSelectedColor] = useState('orange');
 
   const [frequencyType, setFrequencyType] = useState<HabitFrequency>('daily');
   const [scheduleDays, setScheduleDays] = useState<string[]>(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
@@ -356,9 +356,9 @@ export default function CreateHabit() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background text-white">
+    <div className="cu-editor flex flex-col min-h-screen bg-background text-white">
       {/* Top Header */}
-      <header className="flex items-center justify-between p-6 pb-4 sticky top-0 bg-background/90 backdrop-blur-xl z-10 border-b border-[#1f232c]">
+      <header className="flex items-center justify-between p-4 sticky top-0 bg-background/90 backdrop-blur-xl z-10 border-b border-[#1f232c]">
         <button
           onClick={() => navigate(-1)}
           className="text-[#7d8495] hover:text-white transition-colors cursor-pointer text-sm font-medium"
@@ -371,13 +371,13 @@ export default function CreateHabit() {
         <button
           onClick={handleSaveHabit}
           disabled={!name.trim() || loading}
-          className="text-accent-primary font-bold text-sm disabled:opacity-40 transition-opacity cursor-pointer"
+          className="cu-save font-semibold text-sm disabled:opacity-50 transition-opacity cursor-pointer"
         >
           {loading ? 'Saving...' : 'Save'}
         </button>
       </header>
 
-      <div className="flex-1 overflow-y-auto p-6 space-y-6 pb-32 max-w-md mx-auto w-full">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-32 max-w-md mx-auto w-full">
         {error && (
           <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
             <Plus className="w-4 h-4 shrink-0 rotate-45 text-red-400" />
@@ -420,13 +420,15 @@ export default function CreateHabit() {
             <label className="block text-xs font-semibold text-[#7d8495] uppercase tracking-wider mb-2 ml-1">
               Icon
             </label>
-            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none">
+            <div className="flex gap-3 flex-wrap p-1.5">
               {HABIT_ICONS.map((item) => {
                 const IconComponent = item.icon;
                 const isSelected = selectedIcon === item.id;
                 return (
                   <button
                     key={item.id}
+                    aria-label={item.id}
+                    aria-pressed={isSelected}
                     type="button"
                     onClick={() => {
                       triggerHaptic('tap');
@@ -449,12 +451,14 @@ export default function CreateHabit() {
             <label className="block text-xs font-semibold text-[#7d8495] uppercase tracking-wider mb-2 ml-1">
               Color Accent
             </label>
-            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none">
+            <div className="flex gap-3 flex-wrap p-1.5">
               {HABIT_COLORS.map((item) => {
                 const isSelected = selectedColor === item.id;
                 return (
                   <button
                     key={item.id}
+                    aria-label={item.id}
+                    aria-pressed={isSelected}
                     type="button"
                     onClick={() => {
                       triggerHaptic('tap');
@@ -462,7 +466,7 @@ export default function CreateHabit() {
                     }}
                     className={cn(
                       'w-10 h-10 rounded-full shrink-0 transition-transform cursor-pointer flex items-center justify-center border',
-                      item.class,
+                      item.id === 'primary' ? 'bg-[#8cee28] border-transparent' : item.class,
                       isSelected ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-background' : ''
                     )}
                   />
@@ -485,9 +489,9 @@ export default function CreateHabit() {
                   triggerHaptic('tap');
                   setTargetType('binary');
                 }}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
                   targetType === 'binary'
-                    ? 'bg-[#182415] border-accent-primary/50 text-white'
+                    ? 'bg-accent-primary/15 border-accent-primary/50 text-white'
                     : 'bg-surface-card border-[#1f232c] text-[#7d8495]'
                 }`}
               >
@@ -500,9 +504,9 @@ export default function CreateHabit() {
                   triggerHaptic('tap');
                   setTargetType('numeric');
                 }}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
                   targetType === 'numeric'
-                    ? 'bg-[#182415] border-accent-primary/50 text-white'
+                    ? 'bg-accent-primary/15 border-accent-primary/50 text-white'
                     : 'bg-surface-card border-[#1f232c] text-[#7d8495]'
                 }`}
               >
@@ -587,7 +591,7 @@ export default function CreateHabit() {
                   }}
                   className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
                     frequencyType === type.id
-                      ? 'bg-[#23381c] text-accent-primary border border-[#345228]'
+                      ? 'bg-accent-primary/15 text-accent-primary border border-accent-primary/40'
                       : 'text-[#7d8495] hover:text-white'
                   }`}
                 >
@@ -616,7 +620,7 @@ export default function CreateHabit() {
                         }}
                         className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
                           isSelected
-                            ? 'bg-[#182415] border-accent-primary/60 text-accent-primary'
+                            ? 'bg-accent-primary/15 border-accent-primary/60 text-accent-primary'
                             : 'bg-surface-card border-[#1f232c] text-[#7d8495] hover:text-white'
                         }`}
                       >
@@ -765,7 +769,7 @@ export default function CreateHabit() {
           <button
             type="button"
             onClick={handleOpenNewAlarm}
-            className="w-full py-3.5 px-4 rounded-2xl bg-[#161a22] hover:bg-[#1f2532] border border-dashed border-[#2d3444] hover:border-accent-primary/60 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer mb-6"
+            className="w-full py-3.5 px-4 rounded-2xl bg-surface-secondary hover:bg-[#1f2532] border border-dashed border-[#2d3444] hover:border-accent-primary/60 text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer mb-6"
           >
             <Plus className="w-4 h-4 text-accent-primary" />
             <span>Add Alarm / Reminder</span>
@@ -777,7 +781,7 @@ export default function CreateHabit() {
               type="button"
               onClick={handleSaveHabit}
               disabled={loading}
-              className="w-full py-4 px-4 rounded-2xl bg-accent-primary hover:bg-[#9eff38] text-background font-bold text-sm tracking-wide flex items-center justify-center gap-2 shadow-[0_4px_24px_rgba(140,238,40,0.3)] active:scale-[0.985] transition-all cursor-pointer disabled:opacity-50"
+              className="w-full py-4 px-4 rounded-2xl bg-accent-primary hover:brightness-110 text-background font-bold text-sm tracking-wide flex items-center justify-center gap-2 shadow-lg shadow-accent-primary/20 active:scale-[0.985] transition-all cursor-pointer disabled:opacity-50"
             >
               <span>{loading ? 'Saving Habit...' : editId ? 'Update Habit' : 'Create Habit'}</span>
             </button>

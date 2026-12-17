@@ -68,7 +68,7 @@ export function StreakHabitsView({
         </button>
         <button className="cu-icon" aria-label="Search habits" aria-expanded={search}
           onClick={()=>{setSearch(!search);setQuery('')}}>{search?<X/>:<Search/>}</button>
-        <button className="cu-icon" aria-label="Settings" onClick={()=>go('/more')}><Settings/></button>
+        <button className="cu-icon" aria-label="Settings" onClick={()=>go('/settings')}><Settings/></button>
       </header>
       {search ? <input type="search" autoFocus aria-label="Find a habit" placeholder="Search your habits" value={query}
         onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Escape'){setQuery('');setSearch(false)}}}/> :

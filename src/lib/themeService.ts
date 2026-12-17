@@ -24,6 +24,7 @@ export type AccentColor =
   | 'teal';
 
 export interface AppearanceSettings {
+  paletteVersion?: number;
   theme: ThemeMode;
   accent: AccentColor;
   glassEffect?: boolean;
@@ -37,7 +38,7 @@ export const ACCENT_COLOR_MAP: Record<
   AccentColor,
   { hex: string; contrast: string; name: string; bgClass: string }
 > = {
-  lime: { hex: '#8cee28', contrast: '#0a1003', name: 'Signature', bgClass: 'bg-[#8cee28]' },
+  lime: { hex: '#8cee28', contrast: '#0a1003', name: 'Lime', bgClass: 'bg-[#8cee28]' },
   cyan: { hex: '#22d3ee', contrast: '#021a22', name: 'Cyan', bgClass: 'bg-[#22d3ee]' },
   teal: { hex: '#10b981', contrast: '#011714', name: 'Teal', bgClass: 'bg-[#10b981]' },
   indigo: { hex: '#6366f1', contrast: '#ffffff', name: 'Indigo', bgClass: 'bg-[#6366f1]' },
@@ -46,7 +47,7 @@ export const ACCENT_COLOR_MAP: Record<
   blue: { hex: '#3b82f6', contrast: '#ffffff', name: 'Ocean', bgClass: 'bg-[#3b82f6]' },
   pink: { hex: '#ec4899', contrast: '#ffffff', name: 'Neon', bgClass: 'bg-[#ec4899]' },
   amber: { hex: '#f59e0b', contrast: '#0a0800', name: 'Golden', bgClass: 'bg-[#f59e0b]' },
-  orange: { hex: '#f97316', contrast: '#ffffff', name: 'Amber', bgClass: 'bg-[#f97316]' },
+  orange: { hex: '#ff924d', contrast: '#240c02', name: 'Copper', bgClass: 'bg-[#ff924d]' },
   red: { hex: '#ef4444', contrast: '#ffffff', name: 'Crimson', bgClass: 'bg-[#ef4444]' },
 };
 
@@ -72,19 +73,19 @@ export interface ThemeTokens {
 
 export const THEME_CONFIGS: Record<Exclude<ThemeMode, 'system'>, ThemeTokens> = {
   dark: {
-    name: 'Obsidian Dark',
-    desc: 'Default calm & high-contrast dark',
-    bg: '#0d0e12',
-    surface: '#13151b',
-    surfaceElevated: '#1a1d25',
-    surfaceGlass: 'rgba(19, 21, 27, 0.85)',
-    surfaceGlassSubtle: 'rgba(19, 21, 27, 0.55)',
-    surfaceGlassElevated: '#1e222c',
-    surfaceGlassBorder: 'rgba(255, 255, 255, 0.08)',
-    border: '#1f232c',
-    textPrimary: '#ffffff',
-    textSecondary: '#94a3b8',
-    textMuted: '#64748b',
+    name: 'Espresso',
+    desc: 'Warm brown glass and copper highlights',
+    bg: '#0d0604',
+    surface: '#21110b',
+    surfaceElevated: '#301a10',
+    surfaceGlass: 'rgba(35, 17, 10, 0.85)',
+    surfaceGlassSubtle: 'rgba(35, 17, 10, 0.55)',
+    surfaceGlassElevated: '#382015',
+    surfaceGlassBorder: 'rgba(255, 200, 154, 0.08)',
+    border: '#492b1d',
+    textPrimary: '#fff7f1',
+    textSecondary: '#e4c9b7',
+    textMuted: '#c4a997',
     shadow: '0 8px 32px -4px rgba(0, 0, 0, 0.5)',
     overlay: 'rgba(0, 0, 0, 0.75)',
   },
@@ -237,8 +238,8 @@ export const THEME_MODE_MAP: Record<ThemeMode, { name: string; desc: string; bg:
     cardBg: '#13151b',
   },
   dark: {
-    name: 'Obsidian Dark',
-    desc: 'Default calm & high-contrast dark',
+    name: 'Espresso',
+    desc: 'Warm brown glass and copper highlights',
     bg: THEME_CONFIGS.dark.bg,
     cardBg: THEME_CONFIGS.dark.surface,
   },
@@ -294,7 +295,7 @@ export const THEME_MODE_MAP: Record<ThemeMode, { name: string; desc: string; bg:
 
 const DEFAULT_SETTINGS: AppearanceSettings = {
   theme: 'dark',
-  accent: 'lime',
+  accent: 'orange',
   glassEffect: true,
   ambientGlow: true,
   compactMode: false,
@@ -327,11 +328,14 @@ const VALID_ACCENTS: AccentColor[] = [
   'teal',
 ];
 
-export function readAppearanceSettings(): AppearanceSettings {
+export function readAppearanceSettings(saved?: string): AppearanceSettings {
   try {
-    const raw = localStorage.getItem(LOCAL_THEME_KEY);
+    const raw = saved ?? localStorage.getItem(LOCAL_THEME_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw);
+    const parsed = VALID_THEMES.includes(raw as ThemeMode) ? {theme:raw} : JSON.parse(raw);
+    if (!parsed.paletteVersion && parsed.theme === 'dark' && parsed.accent === 'lime') {
+      parsed.accent = 'orange';
+    }
     
     // Normalization
     let theme: ThemeMode = parsed.theme;
@@ -344,7 +348,7 @@ export function readAppearanceSettings(): AppearanceSettings {
     let accent: AccentColor = parsed.accent;
     if (accent === ('emerald' as any)) accent = 'teal';
     if (!VALID_ACCENTS.includes(accent)) {
-      accent = 'lime';
+      accent = 'orange';
     }
 
     return { ...DEFAULT_SETTINGS, ...parsed, theme, accent };
@@ -439,3 +443,4 @@ if (typeof window !== 'undefined') {
     mediaQuery.addListener(handleSystemChange);
   }
 }
+
