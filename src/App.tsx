@@ -1,3 +1,4 @@
+import {clockText,validMinutes,STOPWATCH} from './social/flexible';
 import {RequestAlerts} from './social/RequestAlerts';
 import {PersonalToday} from './components/PersonalToday';
 import {MeetJoin,MeetPage} from './social/MeetJoin';
@@ -67,9 +68,11 @@ function OfflineFocus() {
   const {user}=useAuth();
   const owner=user?.uid||'guest';
   const [failed,fail]=React.useState(false);
+  const [duration,choose]=React.useState(25);
+  const [draft,edit]=React.useState('25');
   const save=(end:number,time:number)=>{
-    const start=end-25*60000;
-    void recordLocal(owner,start,Math.min(1500,(time-start)/1000),'Offline focus').catch(()=>fail(true));
+    const start=end-duration*60000;
+    void recordLocal(owner,start,Math.min(duration*60,(time-start)/1000),'Offline focus').catch(()=>fail(true));
   };
   const [until,setUntil]=React.useState(0);
   const [now,tick]=React.useState(Date.now);
@@ -86,13 +89,20 @@ function OfflineFocus() {
   return <section className="mt-5 border-t border-white/15 pt-4">
     <h2 className="font-semibold">Offline focus</h2>
     <p className="my-2 text-sm text-orange-100">This timer runs on this screen only. No XP or cloud history. Refreshing or retrying ends it.</p>
-    {until>0&&<p className="my-3 text-3xl tabular-nums" role="timer">{left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Session complete'}</p>}
-    <button className="rounded-full bg-white/10 px-5 py-3" onClick={()=>{
+    {!left&&<div className="flex items-center gap-2 my-3">
+      <label>Minutes<input className="block bg-white/10 rounded-xl p-2 w-28" type="number" min="1" max="1440" inputMode="numeric" placeholder="1–1440" value={draft} onChange={e=>edit(e.target.value)}/></label>
+      <button className="rounded-full px-4 py-3 bg-white/10" onClick={()=>{
+        const start=Date.now();choose(STOPWATCH);tick(start);setUntil(start+STOPWATCH*60000)
+      }}>Start stopwatch</button>
+    </div>}
+    {until>0&&<p className="my-3 text-3xl tabular-nums" role="timer">{left?clockText(duration===STOPWATCH?duration*60-left:left):'Session complete'}</p>}
+    <button disabled={!left&&!validMinutes(+draft)} className="rounded-full bg-white/10 px-5 py-3 disabled:opacity-40" onClick={()=>{
       const start=Date.now();
       if(left)save(until,start);
       tick(start);
-      setUntil(left?0:start+25*60000);
-    }}>{left?'Stop timer':'Start 25 min'}</button>
+      if(!left)choose(+draft);
+      setUntil(left?0:start+Number(draft)*60000);
+    }}>{left?'Stop timer':'Start countdown'}</button>
     {failed&&<p>Could not save on this device.</p>}
     <DeviceHistory owner={owner}/>
   </section>;
