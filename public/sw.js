@@ -2,7 +2,7 @@
 // Supports Versioned Precaching, Stale-While-Revalidate for Assets, Network-First for Navigation,
 // Safe Controlled Updates, Background Sync, and Notification Actions.
 
-const CACHE_VERSION = 'streak-v4.1';
+const CACHE_VERSION = 'streak-penguin-1';
 const PRECACHE_NAME = `streak-precache-${CACHE_VERSION}`;
 const STATIC_CACHE = `streak-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `streak-pages-${CACHE_VERSION}`;
@@ -15,14 +15,14 @@ const PRECACHE_URLS = [
   '/index.html',
   '/manifest.webmanifest',
   '/manifest.json',
-  '/favicon.svg',
-  '/favicon.ico',
-  '/logo.png',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/icon-maskable-192.png',
-  '/icon-maskable-512.png',
-  '/apple-touch-icon.png',
+  '/favicon.svg?v=penguin1',
+  '/favicon.ico?v=penguin1',
+  '/logo.png?v=penguin1',
+  '/icon-192.png?v=penguin1',
+  '/icon-512.png?v=penguin1',
+  '/icon-maskable-192.png?v=penguin1',
+  '/icon-maskable-512.png?v=penguin1',
+  '/apple-touch-icon.png?v=penguin1',
 ];
 
 // Install: Precaches the application shell.

@@ -63,7 +63,7 @@ export function getSiteDomain(): string {
 }
 
 export const BASE_SITE_URL = 'https://streakloop.vercel.app';
-export const DEFAULT_OG_IMAGE = `${BASE_SITE_URL}/og-image.png`;
+export const DEFAULT_OG_IMAGE = `${BASE_SITE_URL}/og-image.png?v=penguin1`;
 
 /**
  * Registry of unique Open Graph and Twitter metadata for all public guide & marketing pages
@@ -199,7 +199,7 @@ export function generateSocialMetadata(config: GuideSocialConfig, customDomain?:
     ? config.path
     : `${domain}${config.path === '/' ? '/' : config.path.replace(/\/$/, '')}`;
 
-  const image = config.ogImage || `${domain}/og-image.png`;
+  const image = config.ogImage || `${domain}/og-image.png?v=penguin1`;
   const imageAlt = config.ogImageAlt || `${finalTitle} preview image`;
   const ogType = config.ogType || 'website';
   const twitterCard = config.twitterCard || 'summary_large_image';

@@ -8,7 +8,7 @@ interface StreakLogoProps extends React.ImgHTMLAttributes<HTMLImageElement> {
 
 /**
  * Authoritative STREAK Official Logo Component.
- * Uses the official 1:1 STREAK torus ring asset.
+ * Uses the official 1:1 STREAK penguin asset.
  */
 export const StreakLogo: React.FC<StreakLogoProps> = ({
   size = 40,
@@ -20,7 +20,7 @@ export const StreakLogo: React.FC<StreakLogoProps> = ({
 
   return (
     <img
-      src="/logo.png"
+      src="/logo.png?v=penguin1"
       alt={alt}
       width={typeof size === 'number' ? size : undefined}
       height={typeof size === 'number' ? size : undefined}

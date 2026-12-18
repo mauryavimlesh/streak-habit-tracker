@@ -613,3 +613,6 @@ body, button, input, textarea, select {
   [class~="border-[#a5ff36]"],
   [class~="border-[#9eff38]"]
 ) { border-color: var(--accent); }
+
+/* Shared mascot treatment for splash, account and install surfaces. */
+img[src^="/logo.png"] { border-radius: 24%; filter: none; }
