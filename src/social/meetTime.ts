@@ -1,6 +1,11 @@
 export type Span = {start:number; end:number};
 export function meetCode(input:string) {
-  return /^(?:https:\/\/meet\.google\.com\/)?([a-z]{3}-[a-z]{4}-[a-z]{3})\/?(?:\?[^#\s]*)?$/i.exec(input.trim())?.[1].toLowerCase() || '';
+  // Reconstruct the destination from letters only. Never forward an arbitrary pasted URL.
+  const value=input.trim().toLowerCase();
+  const match=/^(?:(?:https:\/\/)?meet\.google\.com\/)?([a-z]{3}-[a-z]{4}-[a-z]{3}|[a-z]{10})\/?(?:[?#][^\s]*)?$/.exec(value);
+  if(!match)return '';
+  const c=match[1].replaceAll('-','');
+  return c.slice(0,3)+'-'+c.slice(3,7)+'-'+c.slice(7);
 }
 // A phone and laptop may be in the same call at once.
 export function merged(spans:Span[]) {

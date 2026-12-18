@@ -13,12 +13,13 @@ import {videoId,displayTime} from './core';
 import {activeSeats,modes,privacyStats} from './library';
 import {Call} from './Call';
 
-type Props={key?:string;me:Identity;friends:Row[];clock:Row|null|undefined;blocked:string[];run:Run;fail:(e:any)=>void};
+type Props={creating?:boolean;key?:string;me:Identity;friends:Row[];clock:Row|null|undefined;blocked:string[];run:Run;fail:(e:any)=>void};
 export function Library(props:Props){
   const {me,run}=props;
   const [groups,setGroups]=useState<Row[]>([]);
   const [error,setError]=useState(false);
   const [selected,select]=useState('');
+  const [creating,setCreating]=useState(!!props.creating);
   const [title,name]=useState('');
   const [mode,choose]=useState<string>('Silent');
   const [url,change]=useState('');
@@ -38,13 +39,8 @@ export function Library(props:Props){
   if(error)return <p role="alert">Private groups unavailable. Reopen Groups to retry.</p>;
   if(group)return <Inside key={group.id} {...props} group={group} back={()=>select('')}/>;
   return <section className="library">
-    <h2>My libraries</h2>
-    <p>Private groups · up to 12 people. Join to share your handle and study status. Camera and mic stay off.</p>
-    <RequestAccess me={me} run={run} groups={groups}/>
-    {groups.map(g=><button key={g.id} className="lib-row" onClick={()=>select(g.id)}>
-      <span>{g.title}<small>{g.mode} · {g.members.length} members {g.video?'· YouTube':''}</small></span><span>Join<small>Without video</small></span></button>)}
-    <details open={!groups.length}><summary>＋ Create a private library</summary>
-      <input placeholder="Group name" aria-label="Group name" maxLength={48} value={title} onChange={e=>name(e.target.value)}/>
+    <div className="lib-actions"><h2>My groups</h2><button onClick={()=>setCreating(!creating)}>{creating?'Cancel':'+ New group'}</button></div>
+    {creating&&<>      <input placeholder="Group name" aria-label="Group name" maxLength={48} value={title} onChange={e=>name(e.target.value)}/>
       <div className="lib-actions">{modes.map(m=><button key={m} aria-pressed={m===mode} onClick={()=>choose(m)}>{m}</button>)}</div>
       <details><summary>Add YouTube video (optional)</summary>
       <input placeholder="YouTube live or video link (optional)" aria-label="YouTube URL" value={url} onChange={e=>change(e.target.value)}/>
@@ -52,9 +48,13 @@ export function Library(props:Props){
       {video===null&&<p>Enter a valid YouTube link or clear it to continue without video.</p>}
       <button className="primary" disabled={!title.trim()||video===null} onClick={()=>run(async()=>{
         const d=await addDoc(collection(db,'connectGroups'),{title:title.trim(),video,mode,host:me.uid,members:[me.uid],locked:false,added:'',at:stamp()});
-        select(d.id); name('');change('');
+        select(d.id);setCreating(false); name('');change('');
       })}>Create group</button>
-    </details>
+    </>}
+    <RequestAccess me={me} run={run} groups={groups}/>
+    <small>Joining shares your username and study status. Camera and mic stay off.</small>
+    {groups.map(g=><button key={g.id} className="lib-row" onClick={()=>select(g.id)}>
+      <span>{g.title}<small>{g.mode} · {g.members.length} {g.members.length===1?'member':'members'}</small></span>Join →</button>)}
   </section>
 }
 function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Row;back:()=>void}){
@@ -154,18 +154,19 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   return <section className="library">
     <button onClick={back}>‹ All groups</button>
     <h2>{g.title}</h2>
-    <small>{live?'Realtime connected':'Firestore mode'}</small>
+
 
     <small>{host?'You own this group. Add friends in Members & privacy.':'Your stats start private.'}</small>
     <p>{g.mode} · {here.length} here · {g.members.length}/12 members</p>
-    <small>Joining shares your handle and focus status. Members can read group history, including after joining later.</small>
+
     {!!recap&&<article role="status">{recap}</article>}
+    {mine&&<div className="connect-clock" role="timer">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</div>}
     <div className="lib-actions">
-      <button className="primary" disabled={!!running&&!mine} onClick={()=>mine?endFocus():run(async()=>{setJoined(0);showRecap('');await start(me,'',g.mode==='Pomodoro'?25:50,subject)})}>
-        {mine?'Stop · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):running?'Timer active elsewhere':'Start focus · '+(g.mode==='Pomodoro'?25:50)+' min'}</button>
+      <button className="primary"  disabled={!!running&&!mine} onClick={()=>mine?endFocus():run(async()=>{setJoined(0);showRecap('');await start(me,'',g.mode==='Pomodoro'?25:50,subject)})}>
+        {mine?'End & save':running?'Timer active elsewhere':'Start focus · '+(g.mode==='Pomodoro'?25:50)+' min'}</button>
       <button disabled={!visible} aria-pressed={shared} onClick={()=>share(!shared)}>{shared?'Hide stats':'Share stats'}</button>
     </div>
-    <small>Sharing shows lifetime focus time and your habit streak. Your timer keeps running if you leave.</small>
+    <small>Your timer continues when you leave. Share stats to show total time and streak.</small>
     <div className="lib-actions">
       <button onClick={()=>{chatTitle.current?.focus({preventScroll:true});chatTitle.current?.scrollIntoView({block:'center'})}}>Group chat</button>
       <button aria-expanded={media} onClick={()=>{
@@ -174,8 +175,9 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
       }}>{media?'Back to study only':'Calls & video'}</button>
     </div>
     {!media&&<small role="status">Study only · No camera or mic needed. Start focus to log your time.</small>}
-    {media&&<>
     <MeetStudy send={send} key={me.uid} me={me} group={g} chat={live?liveChat:chat} blocked={blocked} active={!!call}/>
+    {media&&<>
+
     {!call&&g.mode==='Discussion'&&<button aria-pressed={quiet} onClick={()=>setQuiet(!quiet)}>{quiet?'Audio only · low data':'Use low data · audio only'}</button>}
     {visible&&(call?<Call base={base} uid={me.uid} call={call} seats={here} silent={g.mode!=='Discussion'} leave={()=>dial('')}/>:
       <details><summary>Join library call</summary>
@@ -257,7 +259,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
       <input aria-label="Message" maxLength={500} value={message} placeholder="Write a message" onChange={e=>write(e.target.value)}/>
       <button disabled={!message.trim()}>Send</button>
     </form>
-    <div role="log" className="lib-chat">{chat.filter(m=>!blocked.includes(m.by)).map(m=><article key={m.id}>
+    <div role="log" className="lib-chat">{chat.filter(m=>!blocked.includes(m.by)).map(m=><article data-own={m.by===me.uid} key={m.id}>
       <button onClick={()=>write('@'+m.handle+' ')} aria-label={'Reply to '+m.handle}><strong>@{m.handle}</strong></button> · {m.at?.toDate().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
       <p>{m.body}</p>
       <div className="lib-actions">

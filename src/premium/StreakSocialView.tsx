@@ -7,8 +7,11 @@ import type {
   SocialSubTab,
 } from './types';
 import './streak-premium.css';
+import {MeetJoin} from '../social/MeetJoin';
 
 export interface StreakSocialViewProps {
+  onStartRoom?:()=>void;
+  onSolo?:()=>void;
   friends: PremiumSocialFriend[];
   requestCount?: number;
   liveRoom?: PremiumLiveRoom | null;
@@ -23,7 +26,7 @@ export interface StreakSocialViewProps {
 }
 
 export function StreakSocialView({
-  friends,
+  friends,onStartRoom,onSolo,
   requestCount,
   liveRoom,
   activeTab: controlledTab,
@@ -68,6 +71,23 @@ export function StreakSocialView({
         </div>
       </header>
 
+      {currentTab==='friends' && onStartRoom && onSolo && <>
+        <section className="study-launch">
+          <svg viewBox="0 0 360 160" preserveAspectRatio="none" aria-hidden="true">
+            <defs><linearGradient id="copper"><stop stopColor="#a54c24" stopOpacity="0"/><stop offset=".65" stopColor="#ffb277"/><stop offset="1" stopColor="#a45029"/></linearGradient></defs>
+            {Array.from({length:38},(_,i)=><path key={i} d={`M 50 120 C 200 ${115-i*3} 264 ${160+i} 375 ${-42+i*3}`} stroke="url(#copper)" strokeWidth=".9" opacity={.85-i*.02} fill="none"/>)}
+          </svg>
+          <h2>Study together</h2>
+          <div><button type="button" onClick={onStartRoom}>Start room <ArrowRight size={16}/></button>
+          <button type="button" onClick={onSolo}>Study solo</button></div>
+        </section>
+        <MeetJoin/>
+        {friends.some(f=>f.isOnline||f.isFocusing)&&<div className="people-strip">
+          {friends.filter(f=>f.isOnline||f.isFocusing).map(f=><button key={f.id} type="button" className="sp-btn-reset" onClick={()=>onSelectFriend?.(f)}>
+            <PremiumAvatar name={f.name} avatarUrl={f.avatarUrl} size={42}/><strong>{f.name}</strong>
+          </button>)}
+        </div>}
+      </>}
       <div className="sp-segmented" role="tablist" aria-label="Social sections">
         {(['friends', 'rooms', 'challenges'] as SocialSubTab[]).map((tab) => {
           const isActive = currentTab === tab;
@@ -89,7 +109,7 @@ export function StreakSocialView({
 
       {currentTab === 'friends' && (
         <>
-          {liveRoom && (
+          {liveRoom?.id && liveRoom.isLive && (
             <section
               className="sp-amber-card"
               aria-label={`Live room: ${liveRoom.title}`}

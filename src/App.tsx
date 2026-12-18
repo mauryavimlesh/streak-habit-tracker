@@ -1,3 +1,4 @@
+import {MeetJoin,MeetPage} from './social/MeetJoin';
 import {recordLocal,DeviceHistory} from './social/deviceHistory';
 /**
  * @license
@@ -106,6 +107,7 @@ function AccountBoundary({ children }: { children: React.ReactNode }) {
         <p className="my-4 text-sm leading-6 text-orange-50/85">{profileError}</p>
         <button className="rounded-full bg-orange-400 px-6 py-3 font-semibold text-black" onClick={retryProfile}>Retry</button>
         <button className="ml-4 p-3" onClick={() => void logout()}>Sign out</button>
+      <MeetJoin/>
       <OfflineFocus />
       </section>
     </main>
@@ -199,6 +201,7 @@ function AnimatedAppRoutes() {
       >
         <Suspense fallback={<RouteSkeleton />}>
           <Routes location={location}>
+            <Route path="/meet" element={<MeetPage/>} />
             {/* Public Authentication & Onboarding */}
             <Route path="/login" element={<Login />} />
             <Route path="/onboarding" element={<AccountBoundary><Onboarding /></AccountBoundary>} />

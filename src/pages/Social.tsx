@@ -31,7 +31,11 @@ import { RoomList, Session } from '../social/Focus';
 import { Board, Summary } from '../social/Board';
 import '../social/style.css';
 
-export default function Social() {
+export default function Social(){
+  const [attempt,retry]=useState(0);
+  return <ConnectScreen key={attempt} reconnect={()=>retry(n=>n+1)}/>;
+}
+function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
   const { user, profile } = useAuth();
   const me = { uid: user?.uid || '', handle: profile?.userName || '' };
   const nav = useNavigate();
@@ -69,13 +73,16 @@ export default function Social() {
       warn('Cloud usage limit reached. Group sync is paused until capacity returns.');
       return;
     }
-    warn(
-      e?.code === 'permission-denied'
-        ? 'Cloud access denied. Check your account and the deployed Firestore rules.'
-        : e?.code
-          ? 'Could not sync. Check your connection and retry.'
-          : e?.message || 'Please try again.',
-    );
+    const code=String(e?.code||'').split('/').pop()!;
+    const errors:Record<string,string>={
+      'permission-denied':'Access denied. Check your group membership.',
+      'unauthenticated':'Your session expired. Sign in again.',
+      'unavailable':'Sync is temporarily unavailable. You can still join Google Meet.',
+      'deadline-exceeded':'Sync took too long. Try reconnecting.',
+      'failed-precondition':'This data needs a server update before it can load.',
+      'invalid-argument':'Check the details and try again.',
+    };
+    warn(navigator.onLine===false?'Offline. Your local timer is available.':errors[code]||(code?'Sync paused ('+code+').':e?.message||'Please try again.'));
   };
   useEffect(()=>{showClassic(false);showSummary(false)},[tab,solo,room]);
   const inFlight = React.useRef(false);
@@ -114,10 +121,14 @@ export default function Social() {
   const blocks = useRows(uid && !solo ? 'users/' + uid + '/blocked' : '', fail);
   const lastRoom = localStorage.getItem('room:' + uid) || '';
   const sharedId = !limited && !solo && tab === 'friends' && codeValid(lastRoom) ? lastRoom : '';
-  const shared = useRecord(sharedId ? 'studyRooms/' + sharedId : '',cloudError);
-  const joined = useRecord(sharedId ? 'studyRooms/' + sharedId + '/people/' + uid : '',cloudError);
+  const forgetOldRoom=(e:any)=>{
+    if(e.code==='permission-denied'||e.code==='not-found'){localStorage.removeItem('room:'+uid);setNow(Date.now())}
+    else fail(e);
+  };
+  const shared = useRecord(sharedId ? 'studyRooms/' + sharedId : '',forgetOldRoom);
+  const joined = useRecord(sharedId ? 'studyRooms/' + sharedId + '/people/' + uid : '',forgetOldRoom);
   const recentRoom = sharedId && joined && shared && !shared.closed ? shared : null;
-  const participants = useRows(recentRoom ? 'studyRooms/' + sharedId + '/people' : '',cloudError);
+  const participants = useRows(recentRoom ? 'studyRooms/' + sharedId + '/people' : '',forgetOldRoom);
   const blocked = blocks.map((b) => b.id);
   const visibleFriends = friends.filter(f => f.status === 'accepted' && !blocked.includes(f.friendUid));
   const [now,setNow]=useState(Date.now);
@@ -208,9 +219,11 @@ export default function Social() {
   const feedback = (
     <>
       {issue && (
-        <button className="alert" role="alert" onClick={() => warn('')}>
-          {issue} ×
-        </button>
+        <aside className="sync-note" role="status">
+          <span>{issue}</span>
+          {!quota&&<button type="button" disabled={busy} onClick={reconnect}>Reconnect</button>}
+          <button aria-label="Dismiss notice" onClick={()=>warn('')}>×</button>
+        </aside>
       )}
       {notice && (
         <p role="status" className="notice">
@@ -247,7 +260,7 @@ export default function Social() {
     </div>
   );
   return (
-    <div className="study">
+    <div className={solo||ranking?'study':'study connect-page'}>
       {room && <header>
         <button className="orb" aria-label="Back to rooms" onClick={() => go('rooms')}><ArrowLeft/></button>
         <h1>Study room</h1>
@@ -281,10 +294,11 @@ export default function Social() {
               return {id:f.friendUid,name:'@'+f.friendUsername,isOnline:online,isFocusing:studying,focusMinutes:p?.minutes,
                 statusText:studying?'Focusing':online?'In room':partner?'Accountability partner':'Connected'};
             })}
+            onStartRoom={()=>nav('/social?tab=rooms&new=1')} onSolo={()=>nav(quota?'/focus?local=1':'/focus')}
             onSearchClick={()=>open('search')} onAddFriendClick={()=>open('invite')}
             onSelectFriend={f=>{pick(visibleFriends.find(r=>r.friendUid===f.id)!);open('friend')}}
             onJoinRoom={id=>limited?nav('/focus'):id?nav('/social?room='+id):go('rooms')}
-            onStudyWithMeClick={()=>go('rooms')}/>}
+            onStudyWithMeClick={()=>nav('/focus?video=1')}/>}
           {active && (
             <button
               className="wide primary"
@@ -353,7 +367,7 @@ export default function Social() {
           )}
           {limited && ['rooms','rankings'].includes(tab) && <button onClick={() => nav('/focus')}>Open solo focus</button>}
           {tab === 'rooms' && <>
-            <Library key={uid} {...common} blocked={blocked}/>
+            <Library creating={q.get('new')==='1'} key={uid} {...common} blocked={blocked}/>
             {!limited&&<details onToggle={e=>showClassic(e.currentTarget.open)}><summary>Classic study rooms</summary>{classic&&<RoomList {...common}/>}</details>}
           </>}
           {!limited && tab === 'rankings' && <Board {...common} friends={visibleFriends} blocked={blocked} />}

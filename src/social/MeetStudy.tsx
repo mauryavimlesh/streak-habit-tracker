@@ -1,3 +1,4 @@
+import {MeetJoin} from './MeetJoin';
 import React,{useState} from 'react';
 import {GoogleAuthProvider,reauthenticateWithPopup} from 'firebase/auth';
 import {limit,orderBy,runTransaction,deleteDoc} from 'firebase/firestore';
@@ -69,7 +70,7 @@ async function syncAttendance(me:Identity,group:string,code:string,since:number)
 const url=(code:string)=>'https://meet.google.com/'+code;
 const format=(ms:number)=>displayTime(Math.floor(ms/60000))+' '+Math.floor(ms/1000%60)+'s';
 export function MeetStudy({me,group,chat,blocked,active,send}:{send:(body:string)=>Promise<void>;key?:string;me:Identity;group:Row;chat:Row[];blocked:string[];active:boolean}){
-  const [input,setInput]=useState(''),[notice,tell]=useState(''),[pending,wait]=useState(false);
+  const [notice,tell]=useState(''),[pending,wait]=useState(false);
   const [open,expand]=useState(false);
   const path='users/'+me.uid+'/meetHistory';
   const history=useRows(open?path:'',()=>tell('Could not load private history.'),orderBy('end','desc'),limit(50));
@@ -101,11 +102,11 @@ export function MeetStudy({me,group,chat,blocked,active,send}:{send:(body:string
     const id=meetCode(value);
     if(!id)throw Error('Enter a valid Google Meet link.');
     await send(url(id));
-    setInput('');
     return 'Meet link shared with this group.';
   }
   return <details onToggle={e=>expand(e.currentTarget.open)}>
     <summary>Google Meet · {code?'Join & track':'Study together'}</summary>
+    {!active&&<MeetJoin pending={pending} share={group.host===me.uid?value=>act(()=>post(value)):undefined}/>}
     {group.host===me.uid&&<>
       <small>Creating a restricted meeting posts the link in group chat. Admit classmates in Meet. Members can forward links.</small>
       <button disabled={pending} onClick={()=>act(async()=>{
@@ -113,16 +114,12 @@ export function MeetStudy({me,group,chat,blocked,active,send}:{send:(body:string
         const space=await api.request('spaces',{config:{accessType:'RESTRICTED'}});
         return post(space.meetingUri);
       })}>Create & share Meet</button>
-      <div className="lib-actions">
-        <input aria-label="Google Meet link" placeholder="Paste an existing Meet link" value={input} onChange={e=>setInput(e.target.value)}/>
-        <button disabled={pending||!meetCode(input)} onClick={()=>act(()=>post(input))}>Share link</button>
-      </div>
     </>}
     {code?<><p>{code} · Opens Google Meet separately. Use your linked Google account.</p>
       {active?<p>Leave the library call before joining Meet.</p>:<a onClick={markVisit} href={url(code)} target="_blank" rel="noopener noreferrer">Join Google Meet ↗</a>}
       <small>After leaving, sync completed visits since the host shared this link. Google may provide the participant list. Only your own time intervals are saved privately. Attendance is separate from focus time and XP.</small>
       <button disabled={pending||!link?.at} onClick={()=>act(()=>syncAttendance(me,group.id,code,link!.at.toMillis()))}>Sync my attendance</button>
-    </>:<p>Waiting for the host to share a Meet link in the last 60 messages.</p>}
+    </>:<p>The host can share a meeting with everyone here.</p>}
     {last&&<div>
       <small>Last link opened on this device · {last.code}</small>
       {last.since!==link?.at?.toMillis()&&<button disabled={pending} onClick={()=>act(()=>syncAttendance(me,group.id,last.code,last.since))}>Sync previous visit</button>}

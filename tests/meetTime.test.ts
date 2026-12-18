@@ -10,3 +10,6 @@ assert.equal(meetCode('https://meet.google.com/abc-defg-hij?authuser=0'),'abc-de
 assert.equal(meetCode('https://meet.google.com.evil.com/abc-defg-hij'),'');
 assert.equal(meetCode('javascript:alert(1)'),'');
 console.log('Meet time and link checks passed');
+assert.equal(meetCode(' ABCDEFGHIJ '),'abc-defg-hij');
+assert.equal(meetCode('meet.google.com/ABC-defg-HIJ#x'),'abc-defg-hij');
+for(const bad of ['abc-defg-hi','https://meet.google.com@evil.test/abc-defg-hij','abc-defg-hij/path','http://meet.google.com/abc-defg-hij'])assert.equal(meetCode(bad),'');

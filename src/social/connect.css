@@ -1,0 +1,46 @@
+.study.connect-page{background:#080809;color:#f8f6f3;--sub:#b6b3b2;--edge:#ffffff14;gap:14px;padding-bottom:calc(120px + env(safe-area-inset-bottom));min-height:100dvh}
+.connect-page .sp-shell{min-width:0;max-width:100%;font-family:Inter,system-ui,sans-serif}
+.connect-page .sp-shell .sp-icon-circle,.connect-page .sp-shell .sp-amber-card,.connect-page .library details,.connect-page .library article{background:linear-gradient(155deg,#1c1c1e,#101011);border:1px solid #ffffff12;box-shadow:none}
+.connect-page .sp-shell .sp-segmented{background:#141415;border:1px solid #ffffff10;margin:0 0 20px;padding:4px}
+.connect-page .sp-shell .sp-segmented-tab{min-width:0;font-size:clamp(12px,3.6vw,14px);color:#bcbaba;padding:0 4px}
+.connect-page .sp-shell .sp-segmented-tab--active{background:#323133;color:#ffe2cf;box-shadow:0 1px 5px #0004}
+.connect-page .sp-shell .sp-header{margin:0 0 18px}
+.connect-page .sp-shell .sp-title-xl{font-size:30px;letter-spacing:-1.3px}
+.connect-page .library .lib-row{padding:16px;text-align:left;border-radius:20px;background:#19191b;color:#f4d1bb}
+.connect-page .library .lib-row span{color:white;font-weight:650}
+.connect-page .library small{color:#b5b3b3;font-weight:450}
+.connect-page .library button{min-height:44px}
+.connect-page .library .primary{background:#edaa79;color:#261206}
+.connect-page .library .lib-chat article{width:92%;margin:8px 0;border-radius:18px 18px 18px 4px}
+.connect-page .library .lib-chat article[data-own=true]{margin-left:auto;background:#392419;border-radius:18px 18px 4px 18px}
+.connect-page .library .lib-chat p{font-size:15px;color:#fffbf7;white-space:pre-wrap}
+.connect-clock{font-size:clamp(40px,12vw,64px);text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-.05em;padding:20px 0;background:radial-gradient(ellipse at center bottom,#bd673421,transparent 70%)}
+.study .sync-note{display:flex;align-items:center;gap:6px;color:#efc6ac;font-size:13px;padding:6px 10px;border-radius:16px;background:#221b18}
+.study .sync-note button{min-height:44px;background:none;padding:5px;border:0;color:#ffbe93}
+.study .sync-note span{flex:1}
+.meet-page{min-height:100dvh;background:radial-gradient(ellipse at top right,#3b2116,transparent 46%),#090909;color:#fafafa;font-family:system-ui,sans-serif;padding:clamp(44px,12vh,108px) 18px}
+.meet-page>div{max-width:430px;margin:auto}
+.meet-page h1{font-size:32px;letter-spacing:-.05em;font-weight:700;margin:38px 0 16px}
+.meet-page p{font-size:15px;line-height:1.6;color:#b6b3b3;margin:18px 0}
+.meet-page a,.meet-fast a{color:#f0aa7b;text-decoration:none}
+.meet-fast{display:grid;gap:6px;margin:12px 0 18px;width:100%;color:#f9f8f7}
+.meet-fast .meet-label,.meet-fast .meet-label span,.meet-fast form{display:flex;align-items:center;gap:8px}
+.meet-fast .meet-label{justify-content:space-between;font-size:14px;font-weight:600}
+.meet-fast .meet-label span svg{color:#f6a772}
+.meet-fast .meet-label a,.study .meet-fast .meet-label a{display:inline-flex;align-items:center;min-height:40px;font-size:12px;color:#fac29e;background:none;padding:0}
+.meet-fast form{border:1px solid #ffffff20;border-radius:20px;background:#19191b;padding:5px 5px 5px 14px;min-width:0}
+.meet-fast form:focus-within{border-color:#f1aa7c}
+.meet-fast form input,.study .meet-fast form input{padding:0;flex:1;width:0;min-width:0;height:44px;background:none;border:0;color:#fff;font:inherit;font-size:16px;outline:none;box-shadow:none}
+.meet-fast form input::placeholder{color:#a7a6a8}
+.meet-fast form .meet-go,.study .meet-fast form .meet-go{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 14px;background:linear-gradient(140deg,#f5bb8d,#df8a53);color:#211307;border:none;border-radius:15px;min-height:44px;font-size:14px;font-weight:650;cursor:pointer}
+.meet-fast [role=alert],.meet-fast small{font-size:13px;color:#edb48f;margin:0}
+.connect-page .sp-shell .people-strip{display:flex;overflow-x:auto;gap:16px;margin:0 0 16px;padding:4px 0}
+.people-strip button{display:grid;justify-items:center;gap:7px;color:#ddd;min-width:62px;font-size:12px}
+.people-strip button span:first-child{border-radius:50%;outline:2px solid #e09663;outline-offset:2px}
+.people-strip button strong{max-width:75px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.connect-page .study-launch{isolation:isolate;position:relative;overflow:hidden;border-radius:25px;padding:24px clamp(12px,5vw,24px) 18px;background:radial-gradient(ellipse at right top,#63341f,transparent 70%),#191413;border:1px solid #fbb58029}
+.study-launch svg[viewBox="0 0 360 160"]{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.connect-page .study-launch h2{font-size:clamp(22px,6.8vw,30px);letter-spacing:-.05em;margin:0 0 36px;color:#fff;font-weight:600}
+.study-launch>div{display:flex;gap:8px}
+.connect-page .study-launch button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:46px;border:1px solid #ffffff1a;border-radius:28px;flex:1;padding:0 4px;font-size:clamp(12px,3.6vw,15px);font-weight:600;background:#292422;color:white}
+.connect-page .study-launch button:first-child{flex:1.18;background:linear-gradient(#ffc596,#ed995e);color:#271509}
