@@ -74,6 +74,58 @@
           }
         }
       }
+    },
+    "library": {
+      "admin": {
+        ".read": "(auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.token.email_verified == true && auth.token.email == root.child('library/owner').val() && root.child('library/owner').isString())"
+      },
+      "config": {
+        ".read": "(auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.token.email_verified == true && auth.token.email == root.child('library/owner').val() && root.child('library/owner').isString()) || (auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && !root.child('library/bans').child(auth.uid).exists() && root.child('library/config/until').val() > now)",
+        ".write": "(auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.token.email_verified == true && auth.token.email == root.child('library/owner').val() && root.child('library/owner').isString())",
+        ".validate": "newData.hasChildren(['code','until'])",
+        "code": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/)"
+        },
+        "until": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "bans": {
+        ".read": "(auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.token.email_verified == true && auth.token.email == root.child('library/owner').val() && root.child('library/owner').isString())",
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid",
+          ".write": "(auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.token.email_verified == true && auth.token.email == root.child('library/owner').val() && root.child('library/owner').isString())",
+          ".validate": "newData.val() == true"
+        }
+      },
+      "seats": {
+        ".read": "(auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.token.email_verified == true && auth.token.email == root.child('library/owner').val() && root.child('library/owner').isString()) || ((auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && !root.child('library/bans').child(auth.uid).exists() && root.child('library/config/until').val() > now) && query.orderByChild == 'at' && query.limitToLast <= 100)",
+        ".indexOn": [
+          "at"
+        ],
+        "$uid": {
+          ".write": "((auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.token.email_verified == true && auth.token.email == root.child('library/owner').val() && root.child('library/owner').isString()) && !newData.exists()) || (auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && auth.uid == $uid && (!newData.exists() || (auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && !root.child('library/bans').child(auth.uid).exists() && root.child('library/config/until').val() > now)))",
+          ".validate": "newData.hasChildren(['at','seconds','paused','minutes'])",
+          "at": {
+            ".validate": "newData.val() == now"
+          },
+          "seconds": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3153600000"
+          },
+          "minutes": {
+            ".validate": "newData.isNumber() && (newData.val() == 52560000 || (newData.val() >= 1 && newData.val() <= 1440))"
+          },
+          "paused": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

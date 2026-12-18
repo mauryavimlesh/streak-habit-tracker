@@ -110,11 +110,8 @@ export async function join(id: string, me: Identity) {
     minutes: prev.data()?.minutes || 0,
   });
 }
-export async function start(me: Identity, id: string, minutes: number, subject: string, host = false, libraryHandle?:string) {
+export async function start(me: Identity, id: string, minutes: number, subject: string, host = false) {
   const batch = writeBatch(db);
-  if(libraryHandle!==undefined)batch.set(ref('librarySeats/'+me.uid),{
-    handle:libraryHandle,started:stamp(),minutes,at:stamp(),paused:false,extra:0
-  });
   if (host) batch.update(roomRef(id), { started: stamp() });
   if (id) batch.update(person(id, me.uid), { status: 'Focusing', seen: stamp(), reaction: '' });
   const clock = clockRef(me.uid);
@@ -144,13 +141,6 @@ export async function togglePause(uid:string, expected:number) {
     const target = ref(pausePath(uid));
     const prior = (await tx.get(target)).data() as Pause | undefined;
     const next=changePause(prior,expected,Date.now());
-    if(clock.subject==='Live Library'){
-      const seat=ref('librarySeats/'+uid);
-      if((await tx.get(seat)).exists()){
-        if(next.elapsed>86400000)tx.delete(seat);
-        else tx.update(seat,{paused:!!next.since,extra:Math.floor(next.elapsed),at:stamp()});
-      }
-    }
     tx.set(target,next);
   });
 }
@@ -169,7 +159,7 @@ export async function finish(me: Identity, expected: number, stopAt: number) {
     const room = c.room ? (await tx.get(roomRef(c.room))).data() : null;
     const member = p && !room?.closed ? (await tx.get(p)).data() : null;
     const stats = tally(c, minutes, now);
-    if(!c.room && c.subject==='Live Library')tx.delete(ref('librarySeats/'+me.uid));
+
     tx.update(clock, { ...stats, ended: stamp(), started: null });
     if (p && member) tx.update(p, { minutes: member.minutes + minutes, seen: stamp(), status: 'Break' });
     if (minutes)

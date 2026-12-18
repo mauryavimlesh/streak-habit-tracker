@@ -1,0 +1,34 @@
+.study.connect-page,.study.thread,.study.connect-page :is(button,input,summary,textarea),.study.thread :is(button,input,summary,textarea){font-family:"Plus Jakarta Sans",system-ui,sans-serif!important;letter-spacing:normal}
+.study.connect-page button.hall-entry,.study .study-hall{position:relative;overflow:hidden;background:radial-gradient(ellipse at 96% -35%,#75452e 0,transparent 70%),linear-gradient(125deg,#281b17,#151313);border:1px solid #ffc3a42b;border-radius:22px;color:#fff4ec;padding:18px;text-align:left}
+.study.connect-page button.hall-entry{display:flex;gap:14px;align-items:center;justify-content:flex-start;font-size:17px;min-height:88px;box-shadow:none}
+.study .hall-entry>svg,.room-status span{margin-left:auto;color:#ffbc96}
+.study button.hall-entry small,.study .group-item small,.study .group-empty small,.study .quiet-chat small{display:block;margin-top:4px;font-size:12px;color:#c2b7b0;font-weight:450}
+.shelf{display:flex;align-items:end;gap:3px;border-bottom:2px solid #efb58f;padding:0 4px 3px}
+.shelf i{background:#efb58f;height:25px;width:5px;border-radius:2px}
+.shelf i:nth-child(2){height:19px;background:#da8860}
+.shelf i:nth-child(4){height:23px;transform:rotate(-15deg);margin-left:3px}
+.study .global-room,.study .study-hall,.study .reader-list,.study .new-circle{display:grid;gap:12px;min-width:0}
+.study .global-room .study-hall h2{font-size:clamp(24px,7vw,32px);line-height:1.2;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:6px 0 0}
+.study .global-room small,.study .new-circle small{font-size:12px;color:#c7bcb6;line-height:1.5}
+.study .room-status,.study .reader{display:flex;align-items:center;gap:8px;font-size:13px}
+.study .room-status{font-size:11px;letter-spacing:.1em;color:#ffc8a7;font-weight:700}
+.study .reader strong{margin-left:auto;font-variant-numeric:tabular-nums}
+.study .reader{padding:10px 0;border-top:1px solid #ffffff10}
+.study .reader-list,.study .new-circle,.study .group-stack{background:#151516;border:1px solid #ffffff0d;border-radius:20px;padding:16px}
+.study .global-room button,.study.thread .thread-tools button,.study.connect-page .group-list button{font-size:13px;border-radius:14px;min-height:44px;box-shadow:none;background:#ffffff0c;border:1px solid #ffffff10;color:#faf2ee}
+.study .global-room button.primary,.study.connect-page .new-circle button:is(.primary,[aria-pressed=true]),.study.thread .thread-tools button.primary{background:#f5b589;color:#29160c}
+.study .global-room .reader button{font-size:12px;color:#ffb5a2}
+.study.connect-page .group-list .group-stack,.study.connect-page .group-list .new-circle{margin:10px 0}
+.study.connect-page .group-list button.group-item,.study.connect-page button.group-item{background:transparent;border:none;border-radius:0;padding:12px 0;gap:12px}
+.study .group-item+.group-item{border-top:1px solid #ffffff10!important}
+.study .group-item .group-mark{background:linear-gradient(145deg,#644331,#291e1a);color:#ffd0ac;border-radius:15px}
+.study .group-item:nth-child(even) .group-mark{background:#2c3431;color:#bde5cf}
+.study .new-circle .lib-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.study.connect-page .new-circle .lib-actions button{font-size:12px;padding:6px;min-width:0}
+.study.thread .thread-tools details,.study.connect-page .library details,.study.connect-page>details{border:1px solid #ffffff10;background:#161617;border-radius:15px;padding:14px;font-size:13px}
+.study.thread .thread-tools summary,.study.connect-page summary{cursor:pointer;font-size:14px;font-weight:600}
+.study.thread .thread-tools h3{font-size:18px;margin-bottom:16px}
+.study.thread .quiet-chat{margin:15vh auto 0;text-align:center;padding:20px;overflow-wrap:anywhere}
+.study.thread .quick-timer{background:#211c19;border-radius:16px;border:1px solid #efad8022;padding:8px 10px;flex-wrap:wrap}
+.study.thread .thread-tools input,.study.connect-page .library input{background:#0d0d0e;border-radius:14px;font-size:15px}
+.study.connect-page .requests-link{min-height:40px}

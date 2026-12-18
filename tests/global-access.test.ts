@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const r=JSON.parse(readFileSync('database.rules.json','utf8')).rules;
+const lib=r.library;
+assert.equal(r['.read'],false);
+assert.equal(r['.write'],false);
+assert.equal(lib.owner,undefined);
+assert.equal(lib.config['.write'],lib.admin['.read']);
+assert.equal(lib.bans.$uid['.write'],lib.admin['.read']);
+assert.match(lib.config['.write'],/email_verified == true/);
+assert.match(lib.config['.read'],/library\/bans/);
+assert.match(lib.config['.read'],/until'\).val\(\) > now/);
+assert.match(lib.seats['.read'],/limitToLast <= 100/);
+assert.match(lib.seats.$uid['.write'],/auth.uid == \$uid/);
+assert.equal(lib.seats.$uid.$other['.validate'],false);
+assert(!readFileSync('firestore.rules','utf8').includes('match /libraryConfig'));

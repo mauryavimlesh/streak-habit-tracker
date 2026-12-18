@@ -108,15 +108,21 @@ function OfflineFocus() {
   </section>;
 }
 
+const BackupLibrary=lazy(()=>import('./social/PublicLibrary').then(m=>({default:m.BackupLibrary})));
 function AccountBoundary({ children }: { children: React.ReactNode }) {
   const { user, loading, authState, profileError, retryProfile, logout } = useAuth();
   if (loading) return <RouteSkeleton />;
+  const location=useLocation();
+  const canStudy=user&&!user.isAnonymous&&/usage limit|unreachable/i.test(profileError||'');
+  if(authState==='error'&&canStudy&&location.pathname==='/social'&&new URLSearchParams(location.search).get('tab')==='library')
+    return <BackupLibrary uid={user.uid}/>;
   if (authState === 'error') return (
     <main className="min-h-dvh bg-black px-5 py-16 text-white" role="alert">
       <section className="mx-auto max-w-sm rounded-3xl border border-orange-300/20 bg-gradient-to-br from-orange-950 to-neutral-950 p-6">
         <p className="mb-4 text-sm font-semibold text-orange-300">STREAK</p>
-        <h1 className="text-xl font-semibold">Profile sync paused</h1>
-        <p className="my-4 text-sm leading-6 text-orange-50/85">{profileError}</p>
+        <h1 className="text-xl font-semibold">Today · Offline</h1>
+        {canStudy&&<a className="block rounded-2xl my-4 p-4 bg-orange-200 text-black font-semibold" href="/social?tab=library">Global Library · Join study ↗</a>}
+        <p className="my-4 text-sm leading-6 text-orange-50/85">{profileError?.includes('usage limit')?'Cloud limit reached. Your local work stays on this device. Try syncing later.':profileError}</p>
         <button className="rounded-full bg-orange-400 px-6 py-3 font-semibold text-black" onClick={retryProfile}>Retry</button>
         <button className="ml-4 p-3" onClick={() => void logout()}>Sign out</button>
       {user&&/usage limit|unreachable/i.test(profileError||'')&&<PersonalToday key={user.uid} uid={user.uid}/>}

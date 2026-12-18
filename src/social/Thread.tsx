@@ -53,13 +53,14 @@ export function Thread({uid,name,subtitle,back,profile,rows,send,tools,video,bar
       <button aria-label="Video and Meet" onClick={()=>toggle('video')}><Video/></button>
       <button aria-label="Details" onClick={profile||(()=>toggle('info'))}><Ellipsis/></button>
     </header>
-    {bar}
+    {!page&&bar}
     <div className="library thread-tools" hidden={!page}>
+      <h3>{page==='info'?'Group details':'Study call'}</h3>
       <div hidden={page!=='info'}>{tools}</div>
       <div hidden={page!=='video'}>{video||<MeetJoin share={async code=>{try{await send('https://meet.google.com/'+code);change('')}catch{warn('Link not sent')}}}/>}</div>
     </div>
     {!page&&<div ref={box} className="messages" role="log">
-      {!rows.length&&!error&&<small>Start the conversation</small>}
+      {!rows.length&&!error&&<div className="quiet-chat"><strong>{name}</strong><small>Send the first message or share a Meet link.</small></div>}
       {rows.slice().reverse().map(m=>{
         const code=meetCode(String(m.body||''));
         return <article key={m.id} data-own={m.by===uid}>

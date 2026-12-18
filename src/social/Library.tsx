@@ -39,14 +39,16 @@ export function Library(props:Props){
   const video=videoId(url);
   if(error)return <p role="alert">Private groups unavailable. Reopen Groups to retry.</p>;
   if(group)return <Inside key={group.id} {...props} group={group} back={()=>select('')}/>;
-  const list=groups.map(g=><button key={g.id} className="inbox-row" onClick={()=>select(g.id)}>
-    <b className="group-mark">{g.title.slice(0,1).toUpperCase()}</b><span>{g.title}<small>{g.mode} · {g.members.length} {g.members.length===1?'member':'members'}</small></span><i>›</i></button>);
+  const list=groups.map(g=><button key={g.id} className="inbox-row group-item" onClick={()=>select(g.id)}>
+    <b className="group-mark">{g.title.slice(0,1).toUpperCase()}</b><span>{g.title}<small>{g.host===me.uid?'Owner · ':''}{g.mode} · {g.members.length} {g.members.length===1?'member':'members'}</small></span><i>›</i></button>);
   if(props.compact)return <div>{list}</div>;
   return <section className="library group-list">
     <div className="lib-actions"><h2>My groups</h2><button onClick={()=>setCreating(!creating)}>{creating?'Cancel':'+ New group'}</button></div>
-    {creating&&<>      <input placeholder="Group name" aria-label="Group name" maxLength={48} value={title} onChange={e=>name(e.target.value)}/>
+    {!creating&&<div className="group-stack">{list.length?list:<div className="group-empty"><strong>Your private study circle</strong><small>Create a group or join with an invite.</small></div>}</div>}
+    {creating&&<div className="new-circle"><label>Group name<input placeholder="e.g. JEE night shift" aria-label="Group name" maxLength={48} value={title} onChange={e=>name(e.target.value)}/></label>
       <div className="lib-actions">{modes.map(m=><button key={m} aria-pressed={m===mode} onClick={()=>choose(m)}>{m}</button>)}</div>
-      <details><summary>Add YouTube video (optional)</summary>
+      <small>{mode==='Silent'?'Quiet study with text chat':mode==='Pomodoro'?'25-minute focus rounds':'Talk through questions together'}</small>
+      <details><summary>Add a study video</summary>
       <input placeholder="YouTube live or video link (optional)" aria-label="YouTube URL" value={url} onChange={e=>change(e.target.value)}/>
       </details>
       {video===null&&<p>Enter a valid YouTube link or clear it to continue without video.</p>}
@@ -54,10 +56,8 @@ export function Library(props:Props){
         const d=await addDoc(collection(db,'connectGroups'),{title:title.trim(),video,mode,host:me.uid,members:[me.uid],locked:false,added:'',at:stamp()});
         select(d.id);setCreating(false); name('');change('');
       })}>Create group</button>
-    </>}
-    <RequestAccess me={me} run={run} groups={groups}/>
-    <small>Camera and mic start off. Manage status sharing in Settings.</small>
-    {list}
+    </div>}
+    {!creating&&<RequestAccess me={me} run={run} groups={groups}/>}
   </section>
 }
 function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Row;back:()=>void}){
@@ -154,7 +154,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   },[mine,seconds===0,roundOver]);
   if(privateError)return <button onClick={back}>Group sync paused · Back to groups</button>;
   if(realtimeEnabled&&!live)return <button onClick={back}>Connecting securely… · Back to groups</button>;
-  return <Thread name={g.title} uid={me.uid} back={back} subtitle={g.members.length+' members · '+here.length+' here'} rows={chat.filter(m=>!blocked.includes(m.by))} send={send}
+  return <Thread name={g.title} uid={me.uid} back={back} subtitle={g.members.length+(g.members.length===1?' member · ':' members · ')+here.length+' here'} rows={chat.filter(m=>!blocked.includes(m.by))} send={send}
     bar={<div className="quick-timer">
       {shared&&visible&&<small>Sharing stats</small>}
       {call&&<button onClick={()=>dial('')}>Leave call</button>}

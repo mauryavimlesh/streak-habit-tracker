@@ -118,7 +118,7 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
   const clock = useRecord(uid ? 'focusClocks/' + uid : '', cloudError);
   const friendStats=useRecord(panel==='friend' && selected?.friendUid ? 'focusScores/'+selected.friendUid : '',fail);
   const mine = useRecord(uid ? 'focusScores/' + uid : '', cloudError);
-  const friends = useRows(uid && !solo ? 'friends' : '', fail, where('userId', '==', uid));
+  const friends = useRows(uid && !solo && tab!=='library' ? 'friends' : '', fail, where('userId', '==', uid));
   const incoming = useRows(uid && needRequests ? 'friend_requests' : '', fail, where('receiverUid', '==', uid), where('status','==','pending'));
   const outgoing = useRows(uid && needRequests ? 'friend_requests' : '', fail, where('senderUid', '==', uid), where('status','==','pending'));
   const signals = useRows(uid && friendsTab ? 'studySignals' : '', cloudError, where('to', '==', uid));
@@ -280,11 +280,13 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
               <button aria-label="Search people" onClick={()=>open('search')}><Search/></button>
               <button aria-label="New" onClick={()=>open('new')}><SquarePen/></button>
             </header>
-            <button className="requests-link" onClick={()=>open('requests')}><UserRoundPlus size={18}/>Requests <b>{requests.length||''}</b><ChevronRight size={16}/></button>
+            {tab!=='library'&&<button className="hall-entry" onClick={()=>go('library')}>
+              <span className="shelf" aria-hidden="true"><i/><i/><i/><i/></span>
+              <span>Global Library<small>Study live · Google Meet</small></span><ArrowRight size={18}/>
+            </button>}
+            {tab!=='library'&&<button className="requests-link" onClick={()=>open('requests')}><UserRoundPlus size={18}/>Requests <b>{requests.length||''}</b><ChevronRight size={16}/></button>}
             <nav className="inbox-tabs">{['All','Friends','Groups','Challenges'].map((label,i)=><button key={label} aria-pressed={[all,tab==='friends'&&!all,tab==='rooms',tab==='challenges'][i]} onClick={()=>i===0?nav('/social'):go(['','friends','rooms','challenges'][i])}>{label}</button>)}</nav>
-            {all&&<button className="inbox-row" onClick={()=>go('library')}><span>Live Library<small>Study together · Google Meet</small></span><ChevronRight size={18}/></button>}
-            {tab==='library'&&!limited&&<PublicLibrary key={uid} {...common} blocked={blocked}/> }
-            {tab==='library'&&limited&&<button onClick={()=>nav('/focus?local=1')}>Study on this device</button>}
+            {tab==='library'&&<PublicLibrary key={uid+String(limited||quota)} {...common} backup={limited||quota} blocked={blocked}/> }
             {all&&<Library compact key={uid} {...common} blocked={blocked}/>}
             {tab==='friends'&&<div>{visibleFriends.map(f=><div className="friend-line" key={f.id}>
               <button aria-label={'View profile @'+f.friendUsername} onClick={()=>viewProfile(f)}><Avatar name={f.friendUsername}/></button>
