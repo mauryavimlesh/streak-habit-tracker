@@ -1,4 +1,4 @@
-import {useState,useEffect} from 'react';
+import {useState,useEffect,useRef} from 'react';
 import {getDatabase,ref,onValue,query,orderByChild,limitToLast,serverTimestamp,push,set,remove,onDisconnect,type Database} from 'firebase/database';
 import {Timestamp} from 'firebase/firestore';
 import {app,auth} from '../lib/firebase';
@@ -8,10 +8,16 @@ import type {Row} from './ui';
 const disabled=import.meta.env.VITE_CONNECT_REALTIME==='false';
 export function useLiveGroup(group:Row,uid:string,admins:Row[],fail:(e:any)=>void){
   const [db,ready]=useState<Database|null|undefined>(disabled?null:undefined);
+  const connected=useRef('');
   const roster=group.members.join(',');
   const roles=admins.map(a=>a.id).sort().join(',');
   useEffect(()=>{
     if(disabled)return;
+    const key=uid+'/'+group.id;
+    const fallback=()=>{
+      if(connected.current===key)throw Error('Live session interrupted. Reopen the group to reconnect.');
+      ready(null);
+    };
     let live=true,timer:ReturnType<typeof setTimeout>;
     const check=async()=>{
       try{
@@ -22,17 +28,23 @@ export function useLiveGroup(group:Row,uid:string,admins:Row[],fail:(e:any)=>voi
         });
         if(!live)return;
         if(result.status>=500||result.status===404){
-          ready(null);
+          fallback();
           return;
         }
         if(!result.ok)throw Error(result.status===403?'Group access denied.':'Live group service unavailable. Reopen the group.');
         const access=await result.json();
         if(!live)return;
-        if(access.mode==='firestore'){ready(null);return}
+        if(access.mode==='firestore'){fallback();return}
         if(access.mode!=='realtime')throw Error('Live groups are not configured.');
+        if(access.url!=='https://gen-lang-client-0220339798-default-rtdb.asia-southeast1.firebasedatabase.app')throw Error('Unexpected database.');
+        connected.current=key;
         ready(getDatabase(app,access.url));
         timer=setTimeout(check,210000);
-      }catch(e){if(live){fail(e)}}
+      }catch(e:any){
+        if(!live)return;
+        if(connected.current!==key&&['TimeoutError','AbortError'].includes(e.name))ready(null);
+        else fail(e);
+      }
     };
     void check();
     return ()=>{live=false;clearTimeout(timer)};

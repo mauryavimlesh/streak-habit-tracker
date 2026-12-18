@@ -501,7 +501,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         });
       };
       reconnect.current = subscribe;
-      subscribe();
+      if (navigator.onLine === false) {
+        setAuthError('The profile service is unreachable. Retry when online.');
+        setLoading(false);
+      } else subscribe();
     });
     return () => { unsubscribe(); stopProfile(); reconnect.current = () => {}; };
   }, []);

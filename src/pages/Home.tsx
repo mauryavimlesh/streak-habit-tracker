@@ -1,3 +1,7 @@
+import {PersonalToday} from '../components/PersonalToday';
+import {personalRows,snapshot,drafts} from '../lib/OfflineStudyStore';
+import {flush} from '../lib/personalSync';
+import {isCloudSyncableUser} from '../lib/authUtils';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../lib/AuthContext';
 import { Plus, Dumbbell, Droplets, Moon, Lightbulb, Check, Flame, Activity, Clock, CheckCircle2, Calendar as CalendarIcon, RefreshCw, Snowflake, Zap } from 'lucide-react';
@@ -119,6 +123,8 @@ export default function Home() {
   const [goals, setGoals] = useState<Goal[]>(() => readLocalGoals());
   const [journals, setJournals] = useState<JournalEntry[]>(() => readLocalJournal());
   const [isReflectionModalOpen, setIsReflectionModalOpen] = useState(false);
+  const [offline,setOffline]=useState(!navigator.onLine);
+  const [unavailable,paused]=useState(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
   // New state variables for Habit Notes and Sync Toast
@@ -277,6 +283,7 @@ export default function Home() {
         getHabitLogs(user.uid),
       ]);
       if (todayString !== getTodayDateKey()) return;
+      paused(false);
       setLogs(fetchedLogs);
       if (fetchedHabits.length > 0) {
         setHabits(fetchedHabits);
@@ -304,6 +311,7 @@ export default function Home() {
         }
       }
     } catch (err) {
+      if(/quota|resource.exhausted|unavailable|offline|usage limit/i.test(String(err)))paused(true);
       console.error('Error syncing habits:', err);
       // Keep cached local habits intact so UI does not flash or disappear
     } finally {
@@ -312,8 +320,28 @@ export default function Home() {
   };
 
   useEffect(() => {
-    fetchExtraData();
-    loadData();
+    let active=true;
+    const refresh=async()=>{
+      if(user&&!navigator.onLine){setOffline(true);return}
+      setOffline(false);
+      if(user){
+        try{
+          const count=await flush(user.uid);
+          if(!active||!isCloudSyncableUser(user.uid))return;
+          const pending=await drafts(user.uid);
+          if(!active)return;
+          if(pending.length)setSyncToastMessage(pending.length+' saved on device · Sync pending');
+          else if(count)setSyncToastMessage('Offline check-ins synced');
+        }catch{if(active)setSyncToastMessage('Device storage unavailable')}
+      }
+      if(!active)return;
+      void fetchExtraData().catch(()=>{if(active)setSyncToastMessage('Extra stats unavailable')});
+      void loadData();
+    };
+    const disconnect=()=>setOffline(true);
+    window.addEventListener('online',refresh);
+    window.addEventListener('offline',disconnect);
+    void refresh();
 
     const onHabitsUpdated = () => setHabits(readLocalHabits());
     const onSleepUpdated = () => { setHabits(readLocalHabits()); setLogs(readLocalLogs()); };
@@ -324,6 +352,9 @@ export default function Home() {
     window.addEventListener('streak_goals_updated', onGoalsUpdated);
 
     return () => {
+      active=false;
+      window.removeEventListener('online',refresh);
+      window.removeEventListener('offline',disconnect);
       window.removeEventListener('streak_habits_updated', onHabitsUpdated);
       window.removeEventListener('streak_sleep_updated', onSleepUpdated);
       window.removeEventListener('streak_goals_updated', onGoalsUpdated);
@@ -706,6 +737,18 @@ export default function Home() {
     navigate('/activity');
   };
 
+  useEffect(()=>{
+    const uid=user?.uid;
+    if(!uid||!isCloudSyncableUser(uid)||offline||unavailable||isLoading)return;
+    const rows=personalRows(uid,todayStr,habits,logs,allTasks);
+    if(!rows.length)return;
+    void snapshot(uid,rows).catch(()=>setSyncToastMessage('Offline copy unavailable'));
+  },[user?.uid,todayStr,habits,logs,allTasks,offline,unavailable,isLoading]);
+  if(user&&(offline||unavailable))return <div className="p-4">
+    <PersonalToday key={user.uid} uid={user.uid}/>
+    <button className="p-3 text-orange-300" onClick={()=>navigate('/focus?local=1')}>Study offline →</button>
+    {!offline&&<button className="p-3 text-orange-300" onClick={()=>location.reload()}>Retry sync</button>}
+  </div>;
   if (params.get('view') !== 'dashboard') {
     return <HabitDashboard habits={displayedHabits.filter(h => !h.archived && h.id)}
       logs={logs} today={todayStr} streak={globalStreak} progress={localProgress}

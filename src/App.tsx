@@ -1,3 +1,4 @@
+import {PersonalToday} from './components/PersonalToday';
 import {MeetJoin,MeetPage} from './social/MeetJoin';
 import {recordLocal,DeviceHistory} from './social/deviceHistory';
 /**
@@ -97,7 +98,7 @@ function OfflineFocus() {
 }
 
 function AccountBoundary({ children }: { children: React.ReactNode }) {
-  const { loading, authState, profileError, retryProfile, logout } = useAuth();
+  const { user, loading, authState, profileError, retryProfile, logout } = useAuth();
   if (loading) return <RouteSkeleton />;
   if (authState === 'error') return (
     <main className="min-h-dvh bg-black px-5 py-16 text-white" role="alert">
@@ -107,6 +108,7 @@ function AccountBoundary({ children }: { children: React.ReactNode }) {
         <p className="my-4 text-sm leading-6 text-orange-50/85">{profileError}</p>
         <button className="rounded-full bg-orange-400 px-6 py-3 font-semibold text-black" onClick={retryProfile}>Retry</button>
         <button className="ml-4 p-3" onClick={() => void logout()}>Sign out</button>
+      {user&&/usage limit|unreachable/i.test(profileError||'')&&<PersonalToday key={user.uid} uid={user.uid}/>}
       <MeetJoin/>
       <OfflineFocus />
       </section>

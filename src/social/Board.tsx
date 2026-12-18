@@ -15,22 +15,37 @@ function scoreFeed(uid:string){
   const listeners=new Set<Subscriber>();
   let rows:Row[]=[];
   let expiry:ReturnType<typeof setTimeout>;
+  let stop:(()=>void)|undefined;
+  let background:ReturnType<typeof setTimeout>;
+  let closed=false;
+  const pause=()=>{stop?.();stop=undefined};
   const close=()=>{
+    if(closed)return;
+    closed=true;
     clearTimeout(expiry);
-    stop(); stopAuth();
+    clearTimeout(background);
+    pause(); stopAuth();
+    document.removeEventListener('visibilitychange',visibility);
     rows=[]; listeners.clear();
     if(feed?.close===close)feed=undefined;
   };
   const stopAuth=auth.onAuthStateChanged(user=>{if(user?.uid!==uid)close()});
-  const stop=onSnapshot(collection(db,'focusScores'),{includeMetadataChanges:true},snap=>{
-    if(auth.currentUser?.uid!==uid||snap.metadata.fromCache)return;
-    rows=snap.docs.map(doc=>({...doc.data(),id:doc.id}));
-    listeners.forEach(l=>l.next(rows));
-  },e=>{listeners.forEach(l=>{l.next([]);l.fail(e)});close()});
+  function visibility(){
+    clearTimeout(background);
+    if(document.hidden){background=setTimeout(pause,60000);return}
+    if(closed||stop||!listeners.size||auth.currentUser?.uid!==uid)return;
+    stop=onSnapshot(collection(db,'focusScores'),{includeMetadataChanges:true},snap=>{
+      if(auth.currentUser?.uid!==uid||snap.metadata.fromCache||closed)return;
+      rows=snap.docs.map(doc=>({...doc.data(),id:doc.id}));
+      listeners.forEach(l=>l.next(rows));
+    },e=>{listeners.forEach(l=>{l.next([]);l.fail(e)});close()});
+  }
+  document.addEventListener('visibilitychange',visibility);
   return {uid,close,subscribe(listener:Subscriber){
     clearTimeout(expiry);
     listeners.add(listener);
     listener.next(rows);
+    visibility();
     return ()=>{
       listeners.delete(listener);
       if(!listeners.size&&feed?.close===close)expiry=setTimeout(close,30000);
