@@ -2,7 +2,7 @@
 // Supports Versioned Precaching, Stale-While-Revalidate for Assets, Network-First for Navigation,
 // Safe Controlled Updates, Background Sync, and Notification Actions.
 
-const CACHE_VERSION = 'streak-v4.0';
+const CACHE_VERSION = 'streak-v4.1';
 const PRECACHE_NAME = `streak-precache-${CACHE_VERSION}`;
 const STATIC_CACHE = `streak-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `streak-pages-${CACHE_VERSION}`;
@@ -259,6 +259,10 @@ self.addEventListener('notificationclick', (event) => {
   const action = event.action;
   const data = event.notification.data || {};
 
+  if (data.type === 'connect-request') {
+    event.waitUntil(self.clients.openWindow('/social?requests=1'));
+    return;
+  }
   if (action === 'snooze') {
     event.waitUntil(
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {

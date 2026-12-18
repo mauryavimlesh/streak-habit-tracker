@@ -1,3 +1,4 @@
+import {RequestAlerts} from './social/RequestAlerts';
 import {PersonalToday} from './components/PersonalToday';
 import {MeetJoin,MeetPage} from './social/MeetJoin';
 import {recordLocal,DeviceHistory} from './social/deviceHistory';
@@ -329,7 +330,7 @@ export default function App() {
     <AuthProvider>
       <TimerProvider>
         <SplashScreen />
-        <HabitNotificationEngine />
+        <HabitNotificationEngine /><RequestAlerts />
         <OfflineStatusBanner />
         <PWAUpdateToast />
         <PWAInstallBanner />

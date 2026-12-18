@@ -44,3 +44,61 @@
 .study-launch>div{display:flex;gap:8px}
 .connect-page .study-launch button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:46px;border:1px solid #ffffff1a;border-radius:28px;flex:1;padding:0 4px;font-size:clamp(12px,3.6vw,15px);font-weight:600;background:#292422;color:white}
 .connect-page .study-launch button:first-child{flex:1.18;background:linear-gradient(#ffc596,#ed995e);color:#271509}
+.study.connect-page,.study.thread,.study.drawer{font:400 14px/1.45 Inter,system-ui,sans-serif;color:#f4f3f2;background:#0b0b0d;--sub:#a7a6aa;--edge:#ffffff12}
+.study.connect-page{gap:4px;padding:12px 16px calc(112px + env(safe-area-inset-bottom))}
+.study.connect-page *,.study.thread *,.study.drawer *{font-family:Inter,system-ui,sans-serif}
+.study .inbox-head,.study.thread>header,.study .inbox-tabs,.friend-line,.decisions,.study .person,.study .composer,.study.thread .quick-timer{display:flex;align-items:center;gap:6px}
+.study .inbox-head h1{font-size:24px;letter-spacing:-.9px;font-weight:700;margin-right:auto}
+.study .inbox-head button,.study .friend-line>button:first-child,.study.thread>header button,.study .composer button,.study button.inbox-row,.study button.requests-link{background:none;border:0;box-shadow:none;padding:0;min-width:42px;min-height:44px}
+.study .inbox-head svg,.study.thread>header svg{width:20px;height:20px}
+.study button.requests-link{justify-content:flex-start;gap:12px;border-block:1px solid #ffffff10;border-radius:0;margin:4px 0 6px;min-height:48px}
+.study button.requests-link b{margin-left:auto;color:#ffa978;font-size:13px}
+.study .inbox-tabs{overflow-x:auto;scrollbar-width:none;margin-bottom:6px}
+.study .inbox-tabs button{min-height:35px;flex:1;border-radius:21px;padding:0 clamp(7px,2.6vw,13px);font-size:12px;font-weight:550;background:#19191c;color:#ccc}
+.study .inbox-tabs button[aria-pressed=true],.study .decisions .primary,.study .composer button:last-child,.study.thread .quick-timer button.primary{background:#f3b083;color:#23170f;box-shadow:none}
+.study button.inbox-row{justify-content:flex-start;gap:12px;text-align:left;width:100%;min-width:0;min-height:65px;border-radius:0;border-bottom:1px solid #ffffff0d}
+.study button.inbox-row span:not(.identity),.study.thread .thread-title>span:last-child{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600;font-size:14px}
+.study button.inbox-row small,.study.thread .thread-title small{display:block;color:#a7a6aa;letter-spacing:0;font-size:12px;line-height:1.55;font-weight:400}
+.study .friend-line{gap:12px}
+.study .identity,.study .group-mark{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;flex-shrink:0;background:linear-gradient(145deg,#854e39,#382823);color:#ffe0c8;font-size:16px}
+.study .group-mark{background:linear-gradient(150deg,#405268,#1b2b36);color:#d7eaff}
+.study button.inbox-row i,.study button.inbox-row svg{font-style:normal;color:#888}
+.study.connect-page .library.group-list{background:none;border:0;box-shadow:none;padding:0}
+.study .person{flex-direction:column;padding:20px 0 8px}
+.study .person .identity{width:76px;height:76px;font-size:28px}
+.study .person strong{font-size:18px}
+.study .decisions button{flex:1;font-size:14px}
+.study.drawer{max-height:88dvh;overflow-y:auto;padding-bottom:calc(26px + env(safe-area-inset-bottom))}
+.study.drawer h2,.study.thread h2,.study.connect-page h2{font-size:17px}
+.study.thread{position:fixed;inset:0;z-index:10050;margin:0 auto;box-sizing:border-box;padding:env(safe-area-inset-top) 12px max(9px,env(safe-area-inset-bottom));height:100dvh;min-height:0;max-width:520px;gap:6px;overflow:hidden;box-shadow:0 0 0 100vw #09090a}
+.study.thread>header{gap:0;border-bottom:1px solid #ffffff12;padding:6px 0}
+.study.thread>header .thread-title{justify-content:flex-start;text-align:left;min-width:0;flex:1}
+.study.thread>header .identity{width:34px;height:34px;font-size:14px}
+.study.thread .messages,.study.thread .thread-tools{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 2px}
+.study.thread [hidden]{display:none!important}
+.study.thread .messages>small{text-align:center;margin:15vh 0;color:#aaa}
+.study.thread .messages article{background:none;border:0;padding:0;width:fit-content;max-width:84%;margin:6px 0}
+.study.thread .messages article[data-own=true]{margin-left:auto;text-align:right}
+.study.thread .messages .bubble{display:block;min-height:34px;border:none;font-size:14px;font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;text-align:left;background:#242426;border-radius:16px 16px 16px 4px;padding:9px 13px}
+.study.thread article[data-own=true] .bubble{background:#f5b68f;color:#1d1410;border-radius:16px 16px 4px 16px;margin-left:auto}
+.study.thread .bubble strong{display:block;font-size:12px;color:#f5b68f}
+.study.thread time{font-size:10px;opacity:.68;display:inline-block;margin-left:6px}
+.study.thread .messages a{display:block;color:#ffc299;padding:10px}
+.study.thread .bubble-actions{display:flex;flex-wrap:wrap}
+.study.thread .bubble-actions button{padding:6px 9px;font-size:12px}
+.study.thread .composer input{flex:1;min-width:0;border-radius:24px;background:#1c1c1f;min-height:42px;padding:8px 15px}
+.study.thread .composer button{border-radius:50%;width:42px;min-height:42px}
+.study.thread .quick-timer{justify-content:space-between;background:#19191c;padding:5px 9px;border-radius:14px}
+.study.thread .quick-timer .connect-clock{font-size:20px;padding:0}
+.study.thread .quick-timer button{font-size:12px;min-height:34px;padding:6px 12px}
+.study.thread .quick-timer .lib-actions{margin-left:auto}
+.study.thread .thread-tools{background:#111114;border:0;padding:12px}
+.study.thread .thread-tools>div:not([hidden]){display:grid;gap:10px}
+.study button.inbox-row small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.study.thread .messages .bubble{max-width:100%;word-break:break-word}
+.study.thread .messages article{min-width:0}
+.study.thread .messages .bubble-actions button{min-width:36px}
+.study.thread .thread-tools[hidden]{display:none!important}
+.study.thread>header,.study.thread .composer,.study.thread .quick-timer{flex-shrink:0}
+.study.thread .thread-title small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.study.thread .messages>article:first-of-type{margin-top:12px}

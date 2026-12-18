@@ -2,6 +2,19 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
+    match /direct/{a}/peers/{b}/messages/{mid} {
+      function linked(x,y) {
+        let f = get(/databases/$(database)/documents/friends/$('fr_' + x + '_' + y)).data;
+        return f.userId == x && f.friendUid == y && f.status == 'accepted' && !exists(/databases/$(database)/documents/users/$(x)/blocked/$(y));
+      }
+      function pair() {
+        return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous' && a != b && request.auth.uid in [a,b] && linked(a,b) && linked(b,a);
+      }
+      allow list: if pair() && request.query.limit <= 40;
+      allow get: if pair();
+      allow create: if pair() && request.resource.data.keys().hasOnly(['by','body','at']) && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 500;
+      allow delete: if pair() && resource.data.by == request.auth.uid;
+    }
     // Connect v1. Closed roster, no public lookup or invite bearer links.
     match /connectGroups/{gid} {
       function realUser() {
@@ -879,4 +892,3 @@ service cloud.firestore {
     }
   }
 }
-

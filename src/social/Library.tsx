@@ -1,3 +1,4 @@
+import {Thread} from './Thread';
 import {useLiveGroup,useLiveRows,postLive,deleteLive,clockLive,presence} from './live';
 import {MeetStudy} from './MeetStudy';
 import {ClubBoard,Access,RequestAccess,removeMember} from './ClubBoard';
@@ -13,7 +14,7 @@ import {videoId,displayTime} from './core';
 import {activeSeats,modes,privacyStats} from './library';
 import {Call} from './Call';
 
-type Props={creating?:boolean;key?:string;me:Identity;friends:Row[];clock:Row|null|undefined;blocked:string[];run:Run;fail:(e:any)=>void};
+type Props={compact?:boolean;creating?:boolean;key?:string;me:Identity;friends:Row[];clock:Row|null|undefined;blocked:string[];run:Run;fail:(e:any)=>void};
 export function Library(props:Props){
   const {me,run}=props;
   const [groups,setGroups]=useState<Row[]>([]);
@@ -38,7 +39,10 @@ export function Library(props:Props){
   const video=videoId(url);
   if(error)return <p role="alert">Private groups unavailable. Reopen Groups to retry.</p>;
   if(group)return <Inside key={group.id} {...props} group={group} back={()=>select('')}/>;
-  return <section className="library">
+  const list=groups.map(g=><button key={g.id} className="inbox-row" onClick={()=>select(g.id)}>
+    <b className="group-mark">{g.title.slice(0,1).toUpperCase()}</b><span>{g.title}<small>{g.mode} · {g.members.length} {g.members.length===1?'member':'members'}</small></span><i>›</i></button>);
+  if(props.compact)return <div>{list}</div>;
+  return <section className="library group-list">
     <div className="lib-actions"><h2>My groups</h2><button onClick={()=>setCreating(!creating)}>{creating?'Cancel':'+ New group'}</button></div>
     {creating&&<>      <input placeholder="Group name" aria-label="Group name" maxLength={48} value={title} onChange={e=>name(e.target.value)}/>
       <div className="lib-actions">{modes.map(m=><button key={m} aria-pressed={m===mode} onClick={()=>choose(m)}>{m}</button>)}</div>
@@ -52,14 +56,13 @@ export function Library(props:Props){
       })}>Create group</button>
     </>}
     <RequestAccess me={me} run={run} groups={groups}/>
-    <small>Joining shares your username and study status. Camera and mic stay off.</small>
-    {groups.map(g=><button key={g.id} className="lib-row" onClick={()=>select(g.id)}>
-      <span>{g.title}<small>{g.mode} · {g.members.length} {g.members.length===1?'member':'members'}</small></span>Join →</button>)}
+    <small>Camera and mic start off. Manage status sharing in Settings.</small>
+    {list}
   </section>
 }
 function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Row;back:()=>void}){
   const base='connectGroups/'+g.id, seat=ref(base+'/seats/'+me.uid);
-  const [shared,share]=useState(false), [call,dial]=useState(''), [message,write]=useState('');
+  const [shared,share]=useState(()=>typeof localStorage!=='undefined'&&localStorage.getItem('desk:'+me.uid)!=='off'&&localStorage.getItem('stats:'+me.uid)==='on'), [call,dial]=useState('');
   const [video,setVideo]=useState(''),[playing,play]=useState('');
   const [privateError,deny]=useState(false);
   const stop=(e:any)=>{deny(true);dial('');fail(e)};
@@ -98,9 +101,9 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   const synced=roundAt(board.find(b=>b.id==='round')?.at?.toMillis(),now);
   const [joined,setJoined]=useState(0);
   const [selectedDesk,desk]=useState('');
-  const chatTitle=React.useRef<HTMLHeadingElement>(null);
-  const [media,setMedia]=useState(false);
-  const [visible,setVisible]=useState(true);
+
+
+  const [visible,setVisible]=useState(()=>typeof localStorage==='undefined'||localStorage.getItem('desk:'+me.uid)!=='off');
 
   
   
@@ -151,32 +154,19 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   },[mine,seconds===0,roundOver]);
   if(privateError)return <button onClick={back}>Group sync paused · Back to groups</button>;
   if(realtimeEnabled&&!live)return <button onClick={back}>Connecting securely… · Back to groups</button>;
-  return <section className="library">
-    <button onClick={back}>‹ All groups</button>
-    <h2>{g.title}</h2>
-
-
-    <small>{host?'You own this group. Add friends in Members & privacy.':'Your stats start private.'}</small>
-    <p>{g.mode} · {here.length} here · {g.members.length}/12 members</p>
-
+  return <Thread name={g.title} uid={me.uid} back={back} subtitle={g.members.length+' members · '+here.length+' here'} rows={chat.filter(m=>!blocked.includes(m.by))} send={send}
+    bar={<div className="quick-timer">
+      {shared&&visible&&<small>Sharing stats</small>}
+      {call&&<button onClick={()=>dial('')}>Leave call</button>}
     {!!recap&&<article role="status">{recap}</article>}
     {mine&&<div className="connect-clock" role="timer">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</div>}
     <div className="lib-actions">
       <button className="primary"  disabled={!!running&&!mine} onClick={()=>mine?endFocus():run(async()=>{setJoined(0);showRecap('');await start(me,'',g.mode==='Pomodoro'?25:50,subject)})}>
         {mine?'End & save':running?'Timer active elsewhere':'Start focus · '+(g.mode==='Pomodoro'?25:50)+' min'}</button>
-      <button disabled={!visible} aria-pressed={shared} onClick={()=>share(!shared)}>{shared?'Hide stats':'Share stats'}</button>
-    </div>
-    <small>Your timer continues when you leave. Share stats to show total time and streak.</small>
-    <div className="lib-actions">
-      <button onClick={()=>{chatTitle.current?.focus({preventScroll:true});chatTitle.current?.scrollIntoView({block:'center'})}}>Group chat</button>
-      <button aria-expanded={media} onClick={()=>{
-        if(media){dial('');play('')}
-        setMedia(!media)
-      }}>{media?'Back to study only':'Calls & video'}</button>
-    </div>
-    {!media&&<small role="status">Study only · No camera or mic needed. Start focus to log your time.</small>}
+    </div></div>}
+    video={<>
     <MeetStudy send={send} key={me.uid} me={me} group={g} chat={live?liveChat:chat} blocked={blocked} active={!!call}/>
-    {media&&<>
+
 
     {!call&&g.mode==='Discussion'&&<button aria-pressed={quiet} onClick={()=>setQuiet(!quiet)}>{quiet?'Audio only · low data':'Use low data · audio only'}</button>}
     {visible&&(call?<Call base={base} uid={me.uid} call={call} seats={here} silent={g.mode!=='Discussion'} leave={()=>dial('')}/>:
@@ -201,6 +191,9 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
     {g.video&&<a href={'https://www.youtube.com/watch?v='+g.video} rel="noopener noreferrer" target="_blank">Open on YouTube ↗</a>}
     {g.video&&(playing===g.video?<iframe style={{width:'100%',aspectRatio:'16/9'}} title="Study with me" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" src={'https://www.youtube-nocookie.com/embed/'+g.video+'?playsinline=1&start='+offset}/>:<button onClick={()=>{seek(watchOffset(watch?.at?.toMillis(),now));play(g.video)}}>▶ Load YouTube video</button>)}
     </>}
+    tools={<>
+    <button disabled={!visible} aria-pressed={shared} onClick={()=>share(!shared)}>{shared?'Hide stats':'Share time & streak'}</button>
+    {live&&<button onClick={()=>showArchive(!archive)}>{archive?'Hide earlier chat':'Show earlier chat'}</button>}
     <div className="club-desks" aria-label="Library desks">
       {g.members.map((uid:string,index:number)=>{
         const peer=here.find(p=>p.id===uid);
@@ -250,24 +243,11 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
       </>}
       {!host&&<button onClick={()=>run(async()=>{await removeMember(base,me.uid);back()})}>Leave group permanently</button>}
     </details>
-    <h3 ref={chatTitle} tabIndex={-1}>{media&&g.video?'Watch together · Streak comments':'Group chat'}</h3>
-    <small>Latest 60 messages · visible to group members</small>
-    {live&&<button onClick={()=>showArchive(!archive)}>{archive?'Hide previous chat':'Show previous Firestore chat (last 60)'}</button>}
-    <form className="lib-actions" onSubmit={e=>{e.preventDefault();const body=message.trim();if(body)void run(async()=>{
-      await send(body);write('');
-    })}}>
-      <input aria-label="Message" maxLength={500} value={message} placeholder="Write a message" onChange={e=>write(e.target.value)}/>
-      <button disabled={!message.trim()}>Send</button>
-    </form>
-    <div role="log" className="lib-chat">{chat.filter(m=>!blocked.includes(m.by)).map(m=><article data-own={m.by===me.uid} key={m.id}>
-      <button onClick={()=>write('@'+m.handle+' ')} aria-label={'Reply to '+m.handle}><strong>@{m.handle}</strong></button> · {m.at?.toDate().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
-      <p>{m.body}</p>
-      <div className="lib-actions">
-        {['👏','🔥','☕'].map(emoji=><button key={emoji} aria-label={'React '+emoji+' to '+m.handle} onClick={()=>run(()=>send('@'+m.handle+' '+emoji))}>{emoji}</button>)}
+    </>}
+    extra={m=><>        {['👏','🔥','☕'].map(emoji=><button key={emoji} aria-label={'React '+emoji+' to '+m.handle} onClick={()=>run(()=>send('@'+m.handle+' '+emoji))}>{emoji}</button>)}
         {manager&&<button onClick={()=>run(()=>setDoc(ref(base+'/board/pin'),{body:('@'+m.handle+' · '+m.body).slice(0,500),at:stamp()}))}>Pin</button>}
         {m.by!==me.uid&&<button onClick={()=>run(()=>addDoc(collection(db,'studyReports'),{by:me.uid,target:m.by,reason:'Group message '+g.id+' / '+m.id,at:stamp()}),'Reported')}>Report</button>}
-      </div>
+
       {(host||m.by===me.uid)&&<button onClick={()=>run(()=>live&&m.realtime?deleteLive(live,channel,m.id):deleteDoc(ref(base+'/chat/'+m.id)))}>Delete</button>}
-    </article>)}</div>
-  </section>
+</>}/>;
 }

@@ -1,3 +1,4 @@
+import {Permissions} from '../../social/RequestAlerts';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
@@ -139,7 +140,7 @@ export default function Settings() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-md mx-auto w-full px-5 pt-4 space-y-4">
-        {/* Profile Card */}
+        {user&&!isGuest&&<Permissions uid={user.uid}/>}
         <div className="p-5 rounded-3xl bg-surface-card border border-white/5 space-y-3">
           <span className="text-[11px] font-semibold text-[#7d8495] uppercase tracking-wider block">
             Profile & Account
@@ -594,3 +595,4 @@ export default function Settings() {
     </div>
   );
 }
+

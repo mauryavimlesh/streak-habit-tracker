@@ -1,0 +1,13 @@
+const {readFileSync}=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const source=readFileSync('src/social/Thread.tsx','utf8');
+const pathFor=Function(require('esbuild').transformSync(source.slice(source.indexOf('function pathFor'),source.indexOf('export function Direct')),{loader:'ts'}).code+';return pathFor')();
+assert.equal(pathFor('me','you'),pathFor('you','me'));
+assert.equal(pathFor('me','you'),'direct/me/peers/you/messages');
+const rules=readFileSync('firestore.rules','utf8').split('match /direct/')[1].split('// Connect v1')[0];
+for(const check of ['linked(a,b) && linked(b,a)','blocked/$(y)','request.auth.uid in [a,b]','request.resource.data.by == request.auth.uid','request.query.limit <= 40','resource.data.by == request.auth.uid'])assert(rules.includes(check));
+let dest='',closed=false;
+const sw=readFileSync('public/sw.js','utf8');
+const self={addEventListener:(type,cb)=>{if(type==='notificationclick')cb({notification:{close(){closed=true},data:{type:'connect-request'}},waitUntil(){}})},clients:{openWindow(url){dest=url}}};
+vm.runInNewContext(sw,{self,console,URL});
+assert(closed);assert.equal(dest,'/social?requests=1');
+console.log('DM paths, access guard structure and notification destination passed');

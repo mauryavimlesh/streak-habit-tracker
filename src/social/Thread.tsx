@@ -1,0 +1,111 @@
+import React,{useState,useEffect,useRef} from 'react';
+import {createPortal} from 'react-dom';
+import {ArrowLeft,Send,Video,Ellipsis,Plus} from 'lucide-react';
+import {addDoc,collection,deleteDoc,limit,onSnapshot,orderBy,query} from 'firebase/firestore';
+import {db} from '../lib/firebase';
+import {ref,stamp} from './cloud';
+import {MeetJoin} from './MeetJoin';
+import {meetCode} from './meetTime';
+import {Avatar,type Row} from './ui';
+
+export function pathFor(uid:string,peer:string){
+  const [a,b]=[uid,peer].sort();
+  return 'direct/'+a+'/peers/'+b+'/messages';
+}
+export function Direct({uid,peer,back,profile}:{uid:string;peer:Row;back:()=>void;profile:()=>void}){
+  const path=pathFor(uid,peer.friendUid);
+  const [messages,set]=useState<Row[]>([]),[error,warn]=useState('');
+  useEffect(()=>onSnapshot(query(collection(db,path),orderBy('at','desc'),limit(40)),snap=>{
+    if(!snap.metadata.fromCache||snap.metadata.hasPendingWrites)set(snap.docs.map(d=>({...d.data(),id:d.id})));
+  },()=>{set([]);warn('Chat unavailable. Check your connection and friendship.')}),[path]);
+  return <Thread uid={uid} name={'@'+peer.friendUsername} subtitle="Direct message" back={back} profile={profile}
+    rows={messages} error={error} remove={m=>deleteDoc(ref(path+'/'+m.id))}
+    send={async body=>{await addDoc(collection(db,path),{by:uid,body,at:stamp()})}}/>;
+}
+type Props={uid:string;name:string;subtitle:string;back:()=>void;profile?:()=>void;rows:Row[];send:(body:string)=>Promise<unknown>;error?:string;tools?:React.ReactNode;video?:React.ReactNode;bar?:React.ReactNode;extra?:(m:Row)=>React.ReactNode;remove?:(m:Row)=>Promise<void>};
+export function Thread({uid,name,subtitle,back,profile,rows,send,tools,video,bar,extra,remove,error}:Props){
+  const [page,change]=useState(''),[text,edit]=useState(''),[busy,wait]=useState(false),[issue,warn]=useState(''),[action,select]=useState('');
+  const shell=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const viewport=window.visualViewport;
+    const resize=()=>{if(viewport&&shell.current){shell.current.style.height=viewport.height+'px';shell.current.style.top=viewport.offsetTop+'px'}};
+    resize();viewport?.addEventListener('resize',resize);viewport?.addEventListener('scroll',resize);
+    return ()=>{viewport?.removeEventListener('resize',resize);viewport?.removeEventListener('scroll',resize)};
+  },[]);
+  const box=useRef<HTMLDivElement>(null);
+  useEffect(()=>{const old=document.body.style.overflow;document.body.style.overflow='hidden';return ()=>{document.body.style.overflow=old}},[]);
+  useEffect(()=>{if(box.current)box.current.scrollTop=box.current.scrollHeight},[rows[0]?.id,page]);
+  useEffect(()=>{
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){if(page)change('');else back()}};
+    window.addEventListener('keydown',escape);
+    return ()=>window.removeEventListener('keydown',escape);
+  },[page,back]);
+  const toggle=(key:string)=>change(p=>p===key?'':key);
+  async function submit(){
+    const body=text.trim();
+    if(!body||busy)return;
+    wait(true);warn('');
+    try{await send(body);edit('');select('')}catch{warn('Could not send. Your draft is still here.')}finally{wait(false)}
+  }
+  return createPortal(<section ref={shell} className="study thread" aria-label={name}>
+    <header><button aria-label="Back" onClick={()=>page?change(''):back()}><ArrowLeft/></button>
+      <button className="thread-title" onClick={profile||(()=>toggle('info'))}><Avatar name={name.replace(/^@/,'')}/><span>{name}<small>{subtitle}</small></span></button>
+      <button aria-label="Video and Meet" onClick={()=>toggle('video')}><Video/></button>
+      <button aria-label="Details" onClick={profile||(()=>toggle('info'))}><Ellipsis/></button>
+    </header>
+    {bar}
+    <div className="library thread-tools" hidden={!page}>
+      <div hidden={page!=='info'}>{tools}</div>
+      <div hidden={page!=='video'}>{video||<MeetJoin share={async code=>{try{await send('https://meet.google.com/'+code);change('')}catch{warn('Link not sent')}}}/>}</div>
+    </div>
+    {!page&&<div ref={box} className="messages" role="log">
+      {!rows.length&&!error&&<small>Start the conversation</small>}
+      {rows.slice().reverse().map(m=>{
+        const code=meetCode(String(m.body||''));
+        return <article key={m.id} data-own={m.by===uid}>
+          <button className="bubble" onClick={()=>select(action===m.id?'':m.id)}>
+            {m.by!==uid&&m.handle&&<strong>@{m.handle}</strong>}
+            {code?'Google Meet':String(m.body||'')} <time>{m.at?.toDate?.().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})||'Sending…'}</time>
+          </button>
+          {code&&<a target="_blank" rel="noopener noreferrer" href={'https://meet.google.com/'+code}>Join Meet ↗</a>}
+          {action===m.id&&<div className="bubble-actions">
+            <button onClick={()=>{edit((m.handle?'@'+m.handle+' ':'')+'“'+String(m.body).slice(0,48)+'” ');select('')}}>Reply</button>
+            {extra?.(m)}
+            {remove&&m.by===uid&&<button onClick={()=>remove(m).catch(()=>warn('Could not delete'))}>Delete</button>}
+          </div>}
+        </article>
+      })}
+    </div>}
+    {(issue||error)&&<small role="alert">{issue||error}</small>}
+    {!page&&<form className="composer" onSubmit={e=>{e.preventDefault();void submit()}}>
+      <button type="button" aria-label="Share Meet link" onClick={()=>toggle('video')}><Plus/></button>
+      <input aria-label="Message" autoComplete="off" maxLength={500} placeholder="Message" value={text} disabled={busy} onChange={e=>edit(e.target.value)}/>
+      <button aria-label="Send" disabled={!text.trim()||busy||!!error}><Send size={18}/></button>
+    </form>}
+  </section>,document.body);
+}
+
+// One visible conversation preview at a time per row. Stop listening off-screen.
+export function Preview({uid,peer,label}:{uid:string;peer:string;label:string}){
+  const el=useRef<HTMLElement>(null);
+  const [last,set]=useState<Row|null>(null);
+  const path=pathFor(uid,peer);
+  useEffect(()=>{
+    const node=el.current;
+    if(!node||!('IntersectionObserver' in window))return;
+    let off:(()=>void)|undefined;
+    let visible=false;
+    const update=()=>{
+      if(document.hidden||!visible){off?.();off=undefined;return}
+      if(off)return;
+      off=onSnapshot(query(collection(db,path),orderBy('at','desc'),limit(1)),snap=>{
+        if(!snap.metadata.fromCache){const m=snap.docs[0];set(m?{...m.data(),id:m.id}:null)}
+      },()=>set(null));
+    };
+    const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update()});
+    observer.observe(node);
+    document.addEventListener('visibilitychange',update);
+    return ()=>{observer.disconnect();off?.();document.removeEventListener('visibilitychange',update)};
+  },[path]);
+  return <small ref={el}>{last?(last.by===uid?'You · ':'')+(meetCode(String(last.body))?'Google Meet':String(last.body)):label}</small>
+}

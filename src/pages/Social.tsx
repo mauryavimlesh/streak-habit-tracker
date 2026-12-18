@@ -1,6 +1,8 @@
 import {Library} from '../social/Library';
 import {displayTime} from '../social/core';
-import { StreakSocialView } from '../premium/StreakSocialView';
+import {Direct,Preview} from '../social/Thread';
+import {MeetJoin} from '../social/MeetJoin';
+import {Search,SquarePen,UserRoundPlus,ChevronRight} from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router';
 import { addDoc, collection, deleteDoc, setDoc, updateDoc, where } from 'firebase/firestore';
@@ -46,11 +48,12 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
   const requested = q.get('tab');
   const tab = room ? 'rooms' : requested === 'rooms' || requested === 'challenges' || requested === 'rankings' ? requested : 'friends';
   const ranking = !solo && tab === 'rankings';
-  const [panel, open] = useState(q.has('find') ? 'search' : '');
+  const [panel, open] = useState(q.has('blocked')?'blocked':q.has('requests')?'requests':q.has('find') ? 'search' : '');
   const [term, edit] = useState(q.get('find') || '');
   const [selected, pick] = useState<Row | null>(null);
   const [matches, show] = useState<PublicUserProfile[]>([]);
   const [searching, wait] = useState(false);
+  const viewProfile=(row:Row)=>{pick(row);open('friend')};
   const [classic,showClassic]=useState(false);
   const [summary,showSummary]=useState(false);
   const [quota,setQuota]=useState(false);
@@ -105,7 +108,7 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
   const localOnly=solo && !room && q.get('local')==='1';
   const uid = localOnly ? '' : me.uid;
   const friendsTab=!solo && tab==='friends';
-  const needRequests=!solo && (friendsTab || panel==='search');
+  const needRequests=!solo && (friendsTab || ['search','requests','friend'].includes(panel));
   const [limited, setLimited] = useState(false);
   const cloudError = (error: any) => {
     if (error.code === 'permission-denied') setLimited(true);
@@ -161,6 +164,7 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
   const active = clock?.started;
   const go = (t: string) => nav('/social?tab=' + t);
   const close = () => {
+    if(q.has('requests')||q.has('blocked'))nav('/social',{replace:true});
     open('');
     warn('');
     say('');
@@ -233,32 +237,19 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
       {busy && <p role="status">Saving…</p>}
     </>
   );
-  const pending = (r: Row) => (
-    <div className="row" key={r.id}>
-      <Avatar name={r.senderUsername} />
-      <span>
-        @{r.senderUsername}
-        <small>Wants to connect</small>
-      </span>
-      <button
-        aria-label="Decline"
-        onClick={() =>
-          run(() =>
-            updateDoc(ref('friend_requests/' + r.id), { status: 'rejected', updatedAt: stamp() }),
-          )
-        }
-      >
-        <X />
-      </button>
-      <button
-        className="primary"
-        aria-label="Accept"
-        onClick={() => run(() => accept(r, me), 'Connected')}
-      >
-        <Check />
-      </button>
-    </div>
-  );
+  const decide=(r:Row,yes:boolean)=>run(async()=>{
+    if(yes)await accept(r,me);
+    else await updateDoc(ref('friend_requests/'+r.id),{status:'rejected',updatedAt:stamp()});
+    close();
+  },yes?'Connected':'Request declined');
+  const pending = (r:Row)=><div className="request-item" key={r.id}>
+    <button className="inbox-row" onClick={()=>viewProfile({...r,friendUid:r.senderUid,friendUsername:r.senderUsername})}>
+      <Avatar name={r.senderUsername}/><span>@{r.senderUsername}<small>View profile</small></span><ChevronRight size={17}/>
+    </button>
+    <div className="decisions"><button disabled={busy} className="primary" onClick={()=>decide(r,true)}>Accept</button><button disabled={busy} onClick={()=>decide(r,false)}>Decline</button></div>
+  </div>;
+  const incomingProfile=requests.find(r=>r.senderUid===selected?.friendUid);
+  const all=tab==='friends'&&requested!=='friends';
   return (
     <div className={solo||ranking?'study':'study connect-page'}>
       {room && <header>
@@ -283,22 +274,20 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
         </>
       ) : (
         <>
-          {tab !== 'rankings' && <StreakSocialView activeTab={tab} onTabChange={go} requestCount={requests.length}
-            liveRoom={{id:recentRoom?.id||'',title:recentRoom?.title||'Start a study room',isLive:live,
-              participantCount:focusing.length,participantAvatars:focusing.map(p=>({id:p.id,name:p.handle}))}}
-            friends={visibleFriends.map(f=>{
-              const p=participants.find(p=>p.id===f.friendUid);
-              const online=!!p && present.includes(p);
-              const studying=!!p && focusing.includes(p);
-              const partner=localStorage.getItem('partner:'+uid)===f.friendUid;
-              return {id:f.friendUid,name:'@'+f.friendUsername,isOnline:online,isFocusing:studying,focusMinutes:p?.minutes,
-                statusText:studying?'Focusing':online?'In room':partner?'Accountability partner':'Connected'};
-            })}
-            onStartRoom={()=>nav('/social?tab=rooms&new=1')} onSolo={()=>nav(quota?'/focus?local=1':'/focus')}
-            onSearchClick={()=>open('search')} onAddFriendClick={()=>open('invite')}
-            onSelectFriend={f=>{pick(visibleFriends.find(r=>r.friendUid===f.id)!);open('friend')}}
-            onJoinRoom={id=>limited?nav('/focus'):id?nav('/social?room='+id):go('rooms')}
-            onStudyWithMeClick={()=>nav('/focus?video=1')}/>}
+          {!ranking&&<>
+            <header className="inbox-head"><h1>Connect</h1>
+              <button aria-label="Search people" onClick={()=>open('search')}><Search/></button>
+              <button aria-label="New" onClick={()=>open('new')}><SquarePen/></button>
+            </header>
+            <button className="requests-link" onClick={()=>open('requests')}><UserRoundPlus size={18}/>Requests <b>{requests.length||''}</b><ChevronRight size={16}/></button>
+            <nav className="inbox-tabs">{['All','Friends','Groups','Challenges'].map((label,i)=><button key={label} aria-pressed={[all,tab==='friends'&&!all,tab==='rooms',tab==='challenges'][i]} onClick={()=>i===0?nav('/social'):go(['','friends','rooms','challenges'][i])}>{label}</button>)}</nav>
+            {all&&<Library compact key={uid} {...common} blocked={blocked}/>}
+            {tab==='friends'&&<div>{visibleFriends.map(f=><div className="friend-line" key={f.id}>
+              <button aria-label={'View profile @'+f.friendUsername} onClick={()=>viewProfile(f)}><Avatar name={f.friendUsername}/></button>
+              <button className="inbox-row" onClick={()=>{pick(f);open('dm')}}><span>@{f.friendUsername}<Preview uid={uid} peer={f.friendUid} label={focusing.some(p=>p.id===f.friendUid)?'Studying now':'Message'}/></span><ChevronRight size={16}/></button>
+            </div>)}
+            {!visibleFriends.length&&<button className="inbox-row" onClick={()=>open('search')}><Search size={18}/>Find friends by username</button>}</div>}
+          </>}
           {active && (
             <button
               className="wide primary"
@@ -331,23 +320,10 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
                     </button>
                   </div>
                 ))}
-              {requests.length > 0 && (
-                <section className="panel">
-                  <h2>Requests</h2>
-                  {requests.map(pending)}
-                </section>
-              )}
-              {sent.map((r) => (
-                <div className="row" key={r.id}>
-                  <span>
-                    @{r.receiverUsername}
-                    <small>Request sent</small>
-                  </span>
-                  <button onClick={() => run(() => deleteDoc(ref('friend_requests/' + r.id)))}>
-                    Cancel
-                  </button>
-                </div>
-              ))}
+              <details><summary>Study tools</summary>
+              <MeetJoin/>
+              <button onClick={()=>nav('/focus?video=1')}>Study with me · YouTube</button>
+              {recentRoom&&live&&<button onClick={()=>nav('/social?room='+recentRoom.id)}>Open {recentRoom.title}</button>}
               <button className="row wide" onClick={() => go('rankings')}>
                 <span>
                   Compare XP<small>Friends and global standings</small>
@@ -355,14 +331,7 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
                 <ArrowRight />
               </button>
               <details onToggle={e=>showSummary(e.currentTarget.open)}><summary>My focus history</summary>{summary&&<Summary {...common} />}</details>
-              {blocks.map((b) => (
-                <div className="row" key={b.id}>
-                  <span>@{b.handle}</span>
-                  <button onClick={() => run(() => deleteDoc(ref('users/' + uid + '/blocked/' + b.id)))}>
-                    Unblock
-                  </button>
-                </div>
-              ))}
+              </details>
             </>
           )}
           {limited && ['rooms','rankings'].includes(tab) && <button onClick={() => nav('/focus')}>Open solo focus</button>}
@@ -411,6 +380,42 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
           )}
         </>
       )}
+      {panel==='dm'&&selected&&visibleFriends.some(f=>f.friendUid===selected.friendUid)&&<Direct uid={uid} peer={selected} back={close} profile={()=>open('friend')}/>}
+      {panel==='blocked'&&<Drawer name="Blocked accounts" close={close}>
+        {feedback}{!blocks.length&&<p>No blocked accounts</p>}
+              {blocks.map((b) => (
+                <div className="row" key={b.id}>
+                  <span>@{b.handle}</span>
+                  <button onClick={() => run(() => deleteDoc(ref('users/' + uid + '/blocked/' + b.id)))}>
+                    Unblock
+                  </button>
+                </div>
+              ))}
+      </Drawer>}
+      {panel==='new'&&<Drawer name="New" close={close}>
+        <button onClick={()=>open('search')}>Find people</button>
+        <button onClick={()=>{close();nav('/social?tab=rooms&new=1')}}>New group</button>
+        <button onClick={()=>open('invite')}>Invite friends</button>
+        <button onClick={()=>nav('/meet')}>Google Meet</button>
+        <button onClick={()=>nav('/focus')}>Study solo</button>
+      </Drawer>}
+      {panel==='requests'&&<Drawer name="Requests" close={close}>
+        {feedback}
+        {!requests.length&&!sent.length&&<p>No pending requests</p>}
+        {requests.map(pending)}
+              {sent.map((r) => (
+                <div className="row" key={r.id}>
+                  <span>
+                    @{r.receiverUsername}
+                    <small>Request sent</small>
+                  </span>
+                  <button onClick={() => run(() => deleteDoc(ref('friend_requests/' + r.id)))}>
+                    Cancel
+                  </button>
+                </div>
+              ))}
+        <button onClick={()=>nav('/settings')}>Notification settings</button>
+      </Drawer>}
       {panel === 'search' && (
         <Drawer name="Find friends" close={close}>
           <input
@@ -528,6 +533,12 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
       )}
       {panel === 'friend' && selected && (
         <Drawer name={'@' + selected.friendUsername} close={close}>
+          <div className="person"><Avatar name={selected.friendUsername}/><strong>@{selected.friendUsername}</strong>
+            <small>{incomingProfile?'Wants to connect with you':'Friend'}</small>
+          </div>
+          {incomingProfile&&<div className="decisions"><button className="primary" onClick={()=>decide(incomingProfile,true)}>Accept</button><button onClick={()=>decide(incomingProfile,false)}>Decline</button></div>}
+          {visibleFriends.some(f=>f.friendUid===selected.friendUid)&&<button className="primary" onClick={()=>open('dm')}>Message</button>}
+          {friendStats===null&&<small>No public study stats</small>}
           {friendStats && <section className="library">
             <h2>{displayTime(friendStats.total)} focused</h2>
             <p>{friendStats.xp} XP · Lifetime</p>
@@ -545,6 +556,7 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
               >
                 Study together
               </button>
+              <details><summary>More options</summary>
               {['Cheering you on', 'Ready to study?', 'Daily check-in'].map((kind) => (
                 <button
                   key={kind}
@@ -574,7 +586,7 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
                 }
               >
                 Remove friend
-              </button>
+              </button></details>
             </>
           )}
           <button
@@ -583,7 +595,8 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
                 await setDoc(ref('users/' + uid + '/blocked/' + selected.friendUid), {
                   handle: selected.friendUsername,
                 });
-                await disconnect(uid, selected.friendUid);
+                if(incomingProfile)await updateDoc(ref('friend_requests/'+incomingProfile.id),{status:'rejected',updatedAt:stamp()});
+                else await disconnect(uid, selected.friendUid);
                 close();
               }, 'Blocked new requests')
             }
