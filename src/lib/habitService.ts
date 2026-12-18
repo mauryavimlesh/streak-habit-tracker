@@ -540,7 +540,18 @@ export const logHabit = async (logData: Omit<HabitLog, 'id' | 'createdAt' | 'upd
     localLogs.unshift(updatedLog);
   }
   saveLocalLogs(localLogs);
-  habitLogsMemoryCache = null;
+  // Patch the loaded history instead of downloading every day after each check-in.
+  // Do not extend its original expiry or initialize a cache from a partial list.
+  const sameDay = (l:HabitLog) => l.habitId === logData.habitId && l.date === logData.date;
+  if (logsOwner === logData.userId && habitLogsMemoryCache) {
+    habitLogsMemoryCache = [updatedLog, ...habitLogsMemoryCache.filter(l=>!sameDay(l))];
+  }
+  function confirmDay(id:string) {
+    // Object identity prevents a slower write from replacing a newer edit.
+    if (logsOwner === logData.userId && habitLogsMemoryCache) {
+      habitLogsMemoryCache = habitLogsMemoryCache.map(l=>l===updatedLog ? {...l,id} : l);
+    }
+  }
 
   const wasCompleted = previousStatus === 'completed';
 
@@ -606,7 +617,7 @@ export const logHabit = async (logData: Omit<HabitLog, 'id' | 'createdAt' | 'upd
       if (!snapshot.empty) {
         const existingDoc = snapshot.docs[0];
         await updateDoc(doc(db, 'habit_logs', existingDoc.id), payload);
-        habitLogsMemoryCache = null;
+        confirmDay(existingDoc.id);
         return existingDoc.id;
       }
 
@@ -614,7 +625,7 @@ export const logHabit = async (logData: Omit<HabitLog, 'id' | 'createdAt' | 'upd
         ...payload,
         createdAt: serverTimestamp(),
       });
-      habitLogsMemoryCache = null;
+      confirmDay(docRef.id);
       return docRef.id;
     } catch (error) {
       // Revert only this optimistic record, keeping newer edits and other habits.
@@ -1047,4 +1058,3 @@ export async function toggleHabitSharedStatus(habitId: string, isShared: boolean
     }
   }
 }
-

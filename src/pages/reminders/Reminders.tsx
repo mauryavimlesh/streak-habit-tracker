@@ -102,7 +102,10 @@ export default function Reminders() {
     }
 
     const handleSync = () => {
-      loadData();
+      // saveLocalReminders dispatches synchronously, before its read cache is primed.
+      setReminders(readLocalReminders());
+      setHabits(readLocalHabits());
+      reconcileAlarmsState();
     };
 
     window.addEventListener('streak_sleep_updated', handleSync);

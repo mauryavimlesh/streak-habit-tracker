@@ -97,7 +97,12 @@ export default function Calendar() {
     loadExtraData();
 
     const onDataUpdated = () => {
-      loadExtraData();
+      // Cloud hydration also dispatches these events. Never fan out into five more queries.
+      setHabits(deduplicateHabits(readLocalHabits()));
+      setLogs(readLocalLogs());
+      setActivities(getLocalActivities());
+      setGoals(readLocalGoals());
+      setJournals(readLocalJournal());
     };
 
     const onTasksArchived = () => {

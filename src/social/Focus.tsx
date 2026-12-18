@@ -321,17 +321,19 @@ export function Session({ deviceOwner='guest', id = '', me, clock, run, fail, fr
   const running = guest ? !!solo : active;
   const progress = useRef(0);
   useEffect(() => {
-    if (!id || !member || room?.closed) return;
+    // The roster listener wakes this effect when another member joins.
+    if (!id || !member || room?.closed || people.length < 2) return;
     const beat = () => {
       if (!document.hidden) updateDoc(person(id, me.uid), { seen: stamp() }).catch(fail);
     };
+    beat();
     const interval = setInterval(beat, 40000);
     document.addEventListener('visibilitychange', beat);
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', beat);
     };
-  }, [id, !!member, room?.closed]);
+  }, [id, me.uid, !!member, room?.closed, people.length > 1]);
   const stop = () =>
     run(async () => {
       if (guest) {

@@ -252,6 +252,7 @@ export function saveLocalTasks(tasks: TaskItem[]) {
     const clean = deduplicateTasks(tasks);
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(clean));
     updateGuestTasksNamespace(clean);
+    taskSnapshotReady = false;
     globalTasksCache = clean;
     taskSubscribers.forEach((cb) => {
       try {
@@ -326,6 +327,9 @@ export async function getAllTasks(userId?: string): Promise<TaskItem[]> {
   }
 
   try {
+    if (taskSnapshotReady && globalTasksListener && globalUserId === userId && globalTasksCache) {
+      return [...globalTasksCache];
+    }
     const q = query(collection(db, 'tasks'), where('userId', '==', userId));
     const snapshot = await getDocs(q);
     const rawFirestoreTasks: TaskItem[] = snapshot.docs.map((docSnap) => {
@@ -623,6 +627,8 @@ export async function toggleTaskComplete(taskId: string, userId?: string, skipSy
   return nextCompleted;
 }
 
+// Only reuse a confirmed server snapshot, never the optimistic startup value.
+let taskSnapshotReady = false;
 let globalTasksListener: (() => void) | null = null;
 let globalTasksCache: TaskItem[] | null = null;
 const taskSubscribers = new Set<(tasks: TaskItem[]) => void>();
@@ -672,11 +678,14 @@ export function subscribeToTasks(
   }
 
   if (!globalTasksListener) {
+    taskSnapshotReady = false;
     try {
       const q = query(collection(db, 'tasks'), where('userId', '==', userId));
       globalTasksListener = onSnapshot(
         q,
         (snapshot) => {
+          if (globalUserId !== userId || !isCloudSyncableUser(userId)) return;
+
           const rawFirestoreTasks: TaskItem[] = snapshot.docs.map((docSnap) => {
             const data = docSnap.data();
             return {
@@ -729,9 +738,11 @@ export function subscribeToTasks(
           const merged = deduplicateTasks(Array.from(taskMap.values()));
           saveLocalTasks(merged);
           globalTasksCache = merged;
+          taskSnapshotReady = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites;
           taskSubscribers.forEach((cb) => cb(merged));
         },
         (err) => {
+          taskSnapshotReady = false;
           console.warn('Firestore tasks subscription error:', err);
         }
       );
@@ -757,7 +768,7 @@ export function subscribeToTasks(
           globalTasksCache = null;
         }
         cleanupTimeoutId = null;
-      }, 1200);
+      }, 30000);
     }
   };
 }

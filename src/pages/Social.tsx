@@ -115,8 +115,8 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
   const friendStats=useRecord(panel==='friend' && selected?.friendUid ? 'focusScores/'+selected.friendUid : '',fail);
   const mine = useRecord(uid ? 'focusScores/' + uid : '', cloudError);
   const friends = useRows(uid && !solo ? 'friends' : '', fail, where('userId', '==', uid));
-  const incoming = useRows(uid && needRequests ? 'friend_requests' : '', fail, where('receiverUid', '==', uid));
-  const outgoing = useRows(uid && needRequests ? 'friend_requests' : '', fail, where('senderUid', '==', uid));
+  const incoming = useRows(uid && needRequests ? 'friend_requests' : '', fail, where('receiverUid', '==', uid), where('status','==','pending'));
+  const outgoing = useRows(uid && needRequests ? 'friend_requests' : '', fail, where('senderUid', '==', uid), where('status','==','pending'));
   const signals = useRows(uid && friendsTab ? 'studySignals' : '', cloudError, where('to', '==', uid));
   const blocks = useRows(uid && !solo ? 'users/' + uid + '/blocked' : '', fail);
   const lastRoom = localStorage.getItem('room:' + uid) || '';
@@ -614,4 +614,3 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
     </div>
   );
 }
-

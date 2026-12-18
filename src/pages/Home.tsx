@@ -316,8 +316,8 @@ export default function Home() {
     loadData();
 
     const onHabitsUpdated = () => setHabits(readLocalHabits());
-    const onSleepUpdated = () => loadData();
-    const onGoalsUpdated = () => fetchExtraData();
+    const onSleepUpdated = () => { setHabits(readLocalHabits()); setLogs(readLocalLogs()); };
+    const onGoalsUpdated = () => { setGoals(readLocalGoals()); };
 
     window.addEventListener('streak_habits_updated', onHabitsUpdated);
     window.addEventListener('streak_sleep_updated', onSleepUpdated);
@@ -1546,8 +1546,3 @@ export default function Home() {
     </div>
   );
 }
-
-
-
-
-
