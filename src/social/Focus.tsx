@@ -1,3 +1,5 @@
+import {DurationPicker} from './DurationPicker';
+import {STOPWATCH} from './flexible';
 import {recordLocal,DeviceHistory} from './deviceHistory';
 import { StreakFocusView } from '../premium/StreakFocusView';
 import { changePause, pauseTime, type Pause } from './pause';
@@ -281,6 +283,8 @@ export function Session({ deviceOwner='guest', id = '', me, clock, run, fail, fr
   const here = people.filter((p) => now - (p.seen?.toMillis() || 0) < 95000);
   const [mins, select] = useState(() => !me.uid && localStorage.getItem(prefix+'clock') ? Number(localStorage.getItem(prefix+'length')) || 25 : 25);
   const [task, edit] = useState(() => !me.uid && localStorage.getItem(prefix+'clock') ? localStorage.getItem(prefix+'subject') || 'Solo focus' : 'Physics');
+  const [draft,setDraft]=useState(mins);
+  const configure=()=>{setDraft(mins);settings(true)};
   const [options, settings] = useState(false);
   const [raining,rain] = useState(false);
   const videoInput = useRef<HTMLInputElement>(null);
@@ -457,22 +461,21 @@ export function Session({ deviceOwner='guest', id = '', me, clock, run, fail, fr
         </Drawer>
       )}
       {!id ? <div className={immersive ? 'immersive panel' : ''}>
+        {!running&&<button className="wide" onClick={configure}>{mins===STOPWATCH?'Stopwatch':mins+' min'} · Change timer</button>}
         <StreakFocusView subjects={subjects.map(name=>({id:name,name,icon:name==='Reading'?'book':name==='Mathematics'?'pencil':'atom'}))}
           selectedSubjectId={subject} onSelectSubject={value=>{edit(value);if(guest&&running)localStorage.setItem(prefix+'subject',value)}} totalSeconds={total}
           remainingSeconds={running ? Math.max(0,Math.min(total,Math.ceil((end-now)/1000))) : total}
           isRunning={running && !paused} hasStarted={running} onStop={stop}
           onTogglePause={running ? (now>=end ? stop : flip) : begin} onAudioError={fail} onRainToggle={rain}
-          onOpenOptions={()=>settings(true)} onBack={()=>immersive ? expand(false) : nav('/')}/>
+          onOpenOptions={configure} onBack={()=>immersive ? expand(false) : nav('/')}/>
         {options && <Drawer name="Session options" close={()=>settings(false)}>
           {!running && <>
             <label>Subject<input maxLength={60} value={task} onChange={e=>edit(e.target.value)} placeholder="What are you studying?" /></label>
             <h3>Duration</h3>
-            <div className="line">
-              {[15,25,50,90].map(n=><button key={n} aria-pressed={mins===n} onClick={()=>select(n)}>{n}m</button>)}
-            </div>
+            <DurationPicker value={draft} choose={setDraft}/>
           </>}
           <button onClick={()=>{expand(!immersive); settings(false)}}>{immersive?'Exit focus view':'Focus view'}</button>
-          <button className="primary" onClick={()=>settings(false)}>Done</button>
+          <button className="primary" disabled={!running&&!draft} onClick={()=>{if(!running)select(draft);settings(false)}}>Done</button>
         </Drawer>}
       </div> :
       <section className={'panel scene' + (immersive ? ' immersive' : '')}>

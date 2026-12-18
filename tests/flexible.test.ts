@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {clockText,validMinutes,seatTime,STOPWATCH} from '../src/social/flexible';
+for(const n of [1,37,180,1440])assert(validMinutes(n));
+for(const n of [0,-1,12.5,1441,NaN,STOPWATCH])assert(!validMinutes(n));
+assert.equal(clockText(10805),'03:00:05');
+assert.equal(clockText(65),'01:05');
+assert.equal(seatTime(90000,1000,31000,true,5000,37),25);
+assert.equal(seatTime(90000,1000,31000,false,5000,37),84);
+assert.equal(seatTime(90000,1000,31000,false,0,1),null);
+assert.equal(seatTime(7*3600000,1000,31000,false,0,STOPWATCH),null);

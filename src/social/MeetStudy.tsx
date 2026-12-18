@@ -41,7 +41,7 @@ async function authorize(uid:string,create:boolean){
   return {request,list,person:'users/'+google.uid};
 }
 
-async function syncAttendance(me:Identity,group:string,code:string,since:number){
+export async function syncAttendance(me:Identity,group:string,code:string,since:number){
   if(!meetCode(code)||!since)throw Error('Wait for the group link to save.');
   const {list,person}=await authorize(me.uid,false);
   const records=await list('conferenceRecords','conferenceRecords','space.meeting_code = "'+code+'"');

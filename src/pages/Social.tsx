@@ -1,3 +1,4 @@
+import {PublicLibrary} from '../social/PublicLibrary';
 import {Library} from '../social/Library';
 import {displayTime} from '../social/core';
 import {Direct,Preview} from '../social/Thread';
@@ -46,7 +47,7 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
   const code = q.get('room') || '';
   const room = codeValid(code) ? code : '';
   const requested = q.get('tab');
-  const tab = room ? 'rooms' : requested === 'rooms' || requested === 'challenges' || requested === 'rankings' ? requested : 'friends';
+  const tab = room ? 'rooms' : requested === 'library' || requested === 'rooms' || requested === 'challenges' || requested === 'rankings' ? requested : 'friends';
   const ranking = !solo && tab === 'rankings';
   const [panel, open] = useState(q.has('blocked')?'blocked':q.has('requests')?'requests':q.has('find') ? 'search' : '');
   const [term, edit] = useState(q.get('find') || '');
@@ -281,6 +282,9 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
             </header>
             <button className="requests-link" onClick={()=>open('requests')}><UserRoundPlus size={18}/>Requests <b>{requests.length||''}</b><ChevronRight size={16}/></button>
             <nav className="inbox-tabs">{['All','Friends','Groups','Challenges'].map((label,i)=><button key={label} aria-pressed={[all,tab==='friends'&&!all,tab==='rooms',tab==='challenges'][i]} onClick={()=>i===0?nav('/social'):go(['','friends','rooms','challenges'][i])}>{label}</button>)}</nav>
+            {all&&<button className="inbox-row" onClick={()=>go('library')}><span>Live Library<small>Study together · Google Meet</small></span><ChevronRight size={18}/></button>}
+            {tab==='library'&&!limited&&<PublicLibrary key={uid} {...common} blocked={blocked}/> }
+            {tab==='library'&&limited&&<button onClick={()=>nav('/focus?local=1')}>Study on this device</button>}
             {all&&<Library compact key={uid} {...common} blocked={blocked}/>}
             {tab==='friends'&&<div>{visibleFriends.map(f=><div className="friend-line" key={f.id}>
               <button aria-label={'View profile @'+f.friendUsername} onClick={()=>viewProfile(f)}><Avatar name={f.friendUsername}/></button>
@@ -288,10 +292,10 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
             </div>)}
             {!visibleFriends.length&&<button className="inbox-row" onClick={()=>open('search')}><Search size={18}/>Find friends by username</button>}</div>}
           </>}
-          {active && (
+          {active && tab!=='library' && (
             <button
               className="wide primary"
-              onClick={() => nav(clock?.room ? '/social?room=' + clock.room : '/focus')}
+              onClick={() => nav(clock?.subject==='Live Library' && !clock?.room ? '/social?tab=library' : clock?.room ? '/social?room=' + clock.room : '/focus')}
             >
               Return to timer · {clock?.subject} <ArrowRight />
             </button>

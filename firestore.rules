@@ -698,9 +698,25 @@ service cloud.firestore {
         && b.weekly == (weekIndex(t) == weekIndex(request.time) ? a.weekly : 0) + delta
         && b.monthly == (t.year() == request.time.year() && t.month() == request.time.month() ? a.monthly : 0) + delta;
     }
+    match /libraryConfig/main {
+      allow get: if member();
+    }
+    match /librarySeats/{uid} {
+      function seat(d) {
+        let c = getAfter(/databases/$(database)/documents/focusClocks/$(uid)).data;
+        return d.keys().hasOnly(['handle','started','minutes','at','paused','extra'])
+          && d.at == request.time && d.started is timestamp && d.started == c.started
+          && c.room == '' && c.subject == 'Live Library' && d.minutes == c.minutes
+          && d.paused is bool && d.extra is int && d.extra >= 0 && d.extra <= 86400000
+          && (d.handle == '' || ownsName(uid,d.handle));
+      }
+      allow list: if member() && request.query.limit <= 100;
+      allow get, delete: if registered(uid);
+      allow create, update: if registered(uid) && seat(incoming());
+    }
     match /focusClocks/{uid} {
       function startOK(d) {
-        return d.started == request.time && d.minutes is int && d.minutes >= 1 && d.minutes <= 120
+        return d.started == request.time && d.minutes is int && d.minutes >= 1 && (d.minutes <= 120 || (d.room == '' && (d.minutes <= 1440 || d.minutes == 52560000)))
           && d.room is string && d.room.size() <= 20 && d.subject is string && d.subject.size() <= 60;
       }
       allow get: if registered(uid);

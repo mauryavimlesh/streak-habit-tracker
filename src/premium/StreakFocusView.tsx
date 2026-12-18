@@ -1,3 +1,4 @@
+import {STOPWATCH,clockText as formatClock} from '../social/flexible';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
@@ -31,13 +32,6 @@ export interface StreakFocusViewProps {
   rainVolume?: number;
   onRainToggle?: (playing: boolean) => void;
   dock?: React.ReactNode;
-}
-
-function formatClock(secs: number): string {
-  const safe = Math.max(0, Math.floor(secs));
-  const mins = Math.floor(safe / 60);
-  const rem = safe % 60;
-  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
 export function StreakFocusView({
@@ -82,7 +76,9 @@ export function StreakFocusView({
     subjects.find((s) => s.id === selectedSubjectId) ||
     subjects[0] || { id: 'default', name: 'Focus', icon: 'atom' as const };
 
-  const progress = Math.max(0, Math.min(1, remainingSeconds / Math.max(1, totalSeconds)));
+  const up = totalSeconds === STOPWATCH*60;
+  const shown = up ? totalSeconds-remainingSeconds : remainingSeconds;
+  const progress = up ? (shown%3600)/3600 : Math.max(0, Math.min(1, remainingSeconds / Math.max(1, totalSeconds)));
   const totalTicks = 60;
   const activeTicks = Math.round(progress * totalTicks);
 
@@ -156,7 +152,7 @@ export function StreakFocusView({
         )}
       </div>
 
-      <section className="sp-focus-ring-wrap" aria-label="Focus countdown">
+      <section className="sp-focus-ring-wrap" aria-label={up?"Stopwatch":"Focus countdown"}>
         <svg
           viewBox="0 0 260 260"
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', filter: 'drop-shadow(0 0 3px #f96a1970)' }}
@@ -182,9 +178,9 @@ export function StreakFocusView({
         </svg>
 
         <div className="sp-focus-center">
-          <div className="sp-focus-time sp-tabular">{formatClock(remainingSeconds)}</div>
+          <div className="sp-focus-time sp-tabular" style={shown>=3600?{fontSize:"clamp(1.6rem,8vw,2.3rem)"}:undefined}>{formatClock(shown)}</div>
           <div className="sp-tabular" style={{ fontSize: '0.88rem', color: 'rgba(255,255,255,0.72)' }}>
-            {hasStarted && !isRunning ? 'Paused' : totalSeconds / 60 + ' min session'}
+            {hasStarted && !isRunning ? 'Paused' : up ? 'Stopwatch' : totalSeconds / 60 + ' min session'}
           </div>
         </div>
       </section>
