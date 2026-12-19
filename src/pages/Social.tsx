@@ -120,7 +120,7 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
   const mine = useRecord(uid ? 'focusScores/' + uid : '', cloudError);
   const friends = useRows(uid && !solo && tab!=='library' ? 'friends' : '', fail, where('userId', '==', uid));
   const incoming = useRows(uid && needRequests ? 'friend_requests' : '', fail, where('receiverUid', '==', uid), where('status','==','pending'));
-  const outgoing = useRows(uid && needRequests ? 'friend_requests' : '', fail, where('senderUid', '==', uid), where('status','==','pending'));
+  const outgoing = useRows(uid && needRequests && !!panel ? 'friend_requests' : '', fail, where('senderUid', '==', uid), where('status','==','pending'));
   const signals = useRows(uid && friendsTab ? 'studySignals' : '', cloudError, where('to', '==', uid));
   const blocks = useRows(uid && !solo ? 'users/' + uid + '/blocked' : '', fail);
   const lastRoom = localStorage.getItem('room:' + uid) || '';
@@ -130,9 +130,8 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
     else fail(e);
   };
   const shared = useRecord(sharedId ? 'studyRooms/' + sharedId : '',forgetOldRoom);
-  const joined = useRecord(sharedId ? 'studyRooms/' + sharedId + '/people/' + uid : '',forgetOldRoom);
+  const joined = useRecord(sharedId && shared && !shared.closed && shared.started ? 'studyRooms/' + sharedId + '/people/' + uid : '',forgetOldRoom);
   const recentRoom = sharedId && joined && shared && !shared.closed ? shared : null;
-  const participants = useRows(recentRoom ? 'studyRooms/' + sharedId + '/people' : '',forgetOldRoom);
   const blocked = blocks.map((b) => b.id);
   const visibleFriends = friends.filter(f => f.status === 'accepted' && !blocked.includes(f.friendUid));
   const [now,setNow]=useState(Date.now);
@@ -143,6 +142,7 @@ function ConnectScreen({reconnect}:{key?:number;reconnect:()=>void}) {
     return ()=>clearInterval(timer);
   },[recentRoom?.id]);
   const live = !!recentRoom?.started && recentRoom.started.toMillis()+recentRoom.minutes*60000>now;
+  const participants = useRows(live ? 'studyRooms/' + sharedId + '/people' : '',forgetOldRoom);
   const present = participants.filter(p=>!blocked.includes(p.id) && now-(p.seen?.toMillis()||0)<95000);
   const focusing = present.filter(p=>live && p.status==='Focusing');
   const requests = incoming.filter((r) => r.status === 'pending' && !blocked.includes(r.senderUid));

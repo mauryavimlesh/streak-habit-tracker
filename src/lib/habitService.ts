@@ -1,3 +1,5 @@
+import {recentSnapshot} from './readWindow';
+import {getTodayDateKey} from './dateUtils';
 import { db } from './firebase';
 import { 
   collection, 
@@ -246,6 +248,7 @@ let habitsCacheTimestamp = 0;
 const CACHE_TTL = 5 * 60 * 1000;
 
 export const clearHabitCaches = () => {
+  try{localStorage.removeItem('streak.fullLogs.'+logsOwner)}catch{}
   habitsMemoryCache = null;
   habitLogsMemoryCache = null;
 };
@@ -750,11 +753,15 @@ export const getHabitLogs = async (userId: string, startDate?: string, endDate?:
   }
 
   try {
+    const key='streak.fullLogs.'+userId, day=getTodayDateKey();
+    let recent=false;
+    try{recent=!force&&!startDate&&!endDate&&recentSnapshot(local,userId,day,localStorage.getItem(key),Date.now(),3600000)}catch{}
     const q = query(
       collection(db, 'habit_logs'),
-      where('userId', '==', userId)
+      where('userId', '==', userId),
+      ...(recent?[where('date','==',day)]:[])
     );
-    
+
     logFirestoreRead('habitService:getHabitLogs', `habit_logs (userId: ${userId})`);
     const snapshot = await getDocs(q);
     if (!isCloudSyncableUser(userId)) return [];
@@ -762,12 +769,15 @@ export const getHabitLogs = async (userId: string, startDate?: string, endDate?:
     // Firestore IDs and local IDs differ. Count a habit-day only once, and
     // never replace the full cache with a caller's date-filtered subset.
     const remoteDays = new Set(logs.map(l => JSON.stringify([l.habitId,l.date])));
-    const pending = local.filter(l => l.userId === userId && !remoteDays.has(JSON.stringify([l.habitId,l.date])));
+    const pending = readLocalLogs().filter(l => l.userId === userId && !remoteDays.has(JSON.stringify([l.habitId,l.date])));
     const merged = [...logs, ...pending].sort((a,b) => b.date.localeCompare(a.date));
     logsOwner = userId;
     habitLogsMemoryCache = merged;
     logsCacheTimestamp = Date.now();
     saveLocalLogs(merged);
+    if(!recent&&!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites){
+      try{if(localStorage.getItem(LOCAL_LOGS_KEY)===JSON.stringify(merged))localStorage.setItem(key,day+'|'+Date.now())}catch{}
+    }
     return merged.filter(l => (!startDate || l.date >= startDate) && (!endDate || l.date <= endDate));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'habit_logs');

@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {recentSnapshot} from '../src/lib/readWindow';
+const fresh=(uid='a',day='today',time=101)=>recentSnapshot([{userId:'a'}],uid,day,'today|100',time,50);
+assert.equal(fresh(),true);
+assert.equal(fresh('b'),false);
+assert.equal(fresh('a','tomorrow'),false);
+assert.equal(fresh('a','today',99),false);
+assert.equal(fresh('a','today',150),false);
+assert.equal(recentSnapshot([],'a','today','today|100',101,50),false);
+assert.equal(recentSnapshot([{userId:'a'},{userId:'b'}],'a','today','today|100',101,50),false);

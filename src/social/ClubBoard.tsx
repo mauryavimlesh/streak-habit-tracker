@@ -80,7 +80,8 @@ export async function removeMember(base:string,uid:string,ban?:string){
 }
 type Props=IdentityProps&{live:import('firebase/database').Database|null;base:string;group:Row;fail:(e:any)=>void;blocked:string[];clock:Row|null|undefined;now:number;board:Row[];manager:boolean;startRound:(minutes:number)=>void};
 export function ClubBoard({live,base,group,fail,run,me,clock,now,board,manager,blocked,startRound}:Props){
-  const rows=useRows(base+'/progress',fail);
+  const [expanded,expand]=useState(false);
+  const rows=useRows(expanded?base+'/progress':'',fail);
   const self=rows.find(r=>r.id===me.uid);
   const [text,edit]=useState('');
   const [bio,setBio]=useState('');
@@ -126,7 +127,7 @@ export function ClubBoard({live,base,group,fail,run,me,clock,now,board,manager,b
       <div className="lib-actions">{['news','about'].map(k=><button key={k} disabled={!text.trim()} onClick={()=>save(k,text.trim())}>{k==='news'?'Announce':'Set description'}</button>)}</div>
       <div className="lib-actions">{['about','news','pin','goal'].map(k=>value(k)&&<button key={k} onClick={()=>save(k,'')}>Clear {k}</button>)}</div>
     </details>}
-    <details><summary>Weekly leaderboard · {displayTime(total)}{goal?' / '+goal+'h':''}</summary>
+    <details onToggle={e=>expand(e.currentTarget.open)}><summary>Weekly leaderboard{expanded?' · '+displayTime(total):''}{goal?' / '+goal+'h':''}</summary>
       {goal>0&&<progress max={goal*60} value={Math.min(goal*60,total)} aria-label="Weekly progress"/>}
       <small>Shared focus snapshots · Monday UTC. Update after studying. Profiles stay visible to members until removed.</small>
       {members.map((p,i)=><details key={p.id}><summary>#{i+1} @{p.handle} · {displayTime(p.week)}</summary>

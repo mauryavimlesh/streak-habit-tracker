@@ -18,7 +18,7 @@ type Props={compact?:boolean;creating?:boolean;key?:string;me:Identity;friends:R
 export function Library(props:Props){
   const {me,run}=props;
   const [groups,setGroups]=useState<Row[]>([]);
-  const [error,setError]=useState(false);
+  const [error,setError]=useState('');
   const [selected,select]=useState('');
   const [creating,setCreating]=useState(!!props.creating);
   const [title,name]=useState('');
@@ -26,10 +26,10 @@ export function Library(props:Props){
   const [url,change]=useState('');
   useEffect(()=>onSnapshot(query(collection(db,'connectGroups'),where('members','array-contains',me.uid)),{includeMetadataChanges:true},snap=>{
     if(!snap.metadata.fromCache && !snap.metadata.hasPendingWrites){
-      setError(false);
+      setError('');
       setGroups(snap.docs.map(d=>({...d.data(),id:d.id})));
     }
-  },err=>{setGroups([]);setError(true);props.fail(err)}),[me.uid]);
+  },err=>{setGroups([]);setError(err.code==='resource-exhausted'?'Groups paused. Cloud usage limit reached.':'Private groups unavailable. Reopen Groups to retry.');props.fail(err)}),[me.uid]);
   useEffect(()=>{
     const offline=()=>{select('');setGroups([])};
     window.addEventListener('offline',offline);
@@ -37,7 +37,7 @@ export function Library(props:Props){
   },[]);
   const group=groups.find(g=>g.id===selected);
   const video=videoId(url);
-  if(error)return <p role="alert">Private groups unavailable. Reopen Groups to retry.</p>;
+  if(error)return <p role="alert">{error}</p>;
   if(group)return <Inside key={group.id} {...props} group={group} back={()=>select('')}/>;
   const list=groups.map(g=><button key={g.id} className="inbox-row group-item" onClick={()=>select(g.id)}>
     <b className="group-mark">{g.title.slice(0,1).toUpperCase()}</b><span>{g.title}<small>{g.host===me.uid?'Owner · ':''}{g.mode} · {g.members.length} {g.members.length===1?'member':'members'}</small></span><i>›</i></button>);
@@ -78,7 +78,11 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   const channel='live/'+g.id;
   const [archive,showArchive]=useState(false);
   const oldSeats=useRows(!realtimeEnabled&&multiplayer?base+'/seats':'',stop);
-  const oldChat=useRows(!realtimeEnabled||archive?base+'/chat':'',stop,orderBy('at','desc'),limit(60));
+  const [older,showOlder]=useState(false);
+  const historyPath=!realtimeEnabled||archive?base+'/chat':'';
+  const recentChat=useRows(!older?historyPath:'',stop,orderBy('at','desc'),limit(15));
+  const extendedChat=useRows(older?historyPath:'',stop,orderBy('at','desc'),limit(60));
+  const oldChat=older?extendedChat:recentChat;
   const liveSeats=useLiveRows(live,multiplayer?channel+'/seats':'',stop);
   const liveChat=useLiveRows(live,channel+'/chat',stop);
   const clocks=useLiveRows(live,channel+'/clocks',stop);
@@ -156,6 +160,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   if(realtimeEnabled&&!live)return <button onClick={back}>Connecting securely… · Back to groups</button>;
   return <Thread name={g.title} uid={me.uid} back={back} subtitle={g.members.length+(g.members.length===1?' member · ':' members · ')+here.length+' here'} rows={chat.filter(m=>!blocked.includes(m.by))} send={send}
     bar={<div className="quick-timer">
+      {!older&&recentChat.length===15&&<button onClick={()=>showOlder(true)}>Load earlier messages</button>}
       {shared&&visible&&<small>Sharing stats</small>}
       {call&&<button onClick={()=>dial('')}>Leave call</button>}
     {!!recap&&<article role="status">{recap}</article>}
@@ -192,7 +197,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
     {g.video&&(playing===g.video?<iframe style={{width:'100%',aspectRatio:'16/9'}} title="Study with me" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" src={'https://www.youtube-nocookie.com/embed/'+g.video+'?playsinline=1&start='+offset}/>:<button onClick={()=>{seek(watchOffset(watch?.at?.toMillis(),now));play(g.video)}}>▶ Load YouTube video</button>)}
     </>}
     tools={<>
-    <button disabled={!visible} aria-pressed={shared} onClick={()=>share(!shared)}>{shared?'Hide stats':'Share time & streak'}</button>
+
     {live&&<button onClick={()=>showArchive(!archive)}>{archive?'Hide earlier chat':'Show earlier chat'}</button>}
     <div className="club-desks" aria-label="Library desks">
       {g.members.map((uid:string,index:number)=>{
@@ -205,20 +210,23 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
         </button>
       })}
     </div>
-    {here.filter(p=>p.id===selectedDesk).map(p=><article key={p.id}>@{p.handle} · {p.total<0?'Stats private':displayTime(p.total)+' focused · '+p.streak+' day streak'}</article>)}
-    <button onClick={()=>{if(visible){dial('');share(false)}setVisible(!visible)}}>{visible?(call?'Go invisible · leave call':'Hide my desk'):'Show my desk'}</button>
-    {!visible&&<small>Desk hidden. Messages and previously shared profiles remain visible.</small>}
-    <ClubBoard live={live} {...{base,group:g,me,fail:stop,run,clock,blocked,now,board,manager}} startRound={(minutes:number)=>run(async()=>{
-      if(!synced?.focus)return;
-      await start(me,'',minutes,subject);setJoined(synced.end);showRecap('');
-    })}/>
-    {here.map(p=><details key={p.id}><summary>@{p.handle} · {p.status}</summary>
+
+    {here.filter(p=>p.id===selectedDesk).map(p=><article key={p.id}><strong>@{p.handle} · {p.status}</strong>
       <p>{p.total<0?'Stats private':displayTime(p.total)+' focused · '+p.streak+' day habit streak'}</p>
       {p.id!==me.uid&&<div className="lib-actions">
         <button onClick={()=>run(()=>setDoc(ref('users/'+me.uid+'/blocked/'+p.id),{handle:p.handle,at:stamp()}),'Hidden for you. Shared group history is still visible to members.')}>Block for me</button>
         <button onClick={()=>run(()=>addDoc(collection(db,'studyReports'),{by:me.uid,target:p.id,reason:'Group conduct '+g.id,at:stamp()}),'Report sent')}>Report</button>
       </div>}
-    </details>)}
+    </article>)}
+    <div className="desk-controls">
+    <button disabled={!visible} aria-pressed={shared} onClick={()=>share(!shared)}>{shared?'Hide stats':'Share time & streak'}</button>
+    <button onClick={()=>{if(visible){dial('');share(false)}setVisible(!visible)}}>{visible?(call?'Go invisible · leave call':'Hide my desk'):'Show my desk'}</button>
+    </div>
+    {!visible&&<small>Desk hidden. Messages and previously shared profiles remain visible.</small>}
+    <ClubBoard live={live} {...{base,group:g,me,fail:stop,run,clock,blocked,now,board,manager}} startRound={(minutes:number)=>run(async()=>{
+      if(!synced?.focus)return;
+      await start(me,'',minutes,subject);setJoined(synced.end);showRecap('');
+    })}/>
     <details onToggle={e=>manageOpen(e.currentTarget.open)}><summary>Members & privacy</summary>
       {host&&<>
         {manage&&<Access base={base} group={g} run={run} fail={stop} friends={friends}/>}

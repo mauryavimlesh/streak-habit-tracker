@@ -1,3 +1,4 @@
+import {recentSnapshot} from './readWindow';
 import { collection, addDoc, getDocs, updateDoc, doc, deleteDoc, query, where, orderBy, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { isCloudSyncableUser } from './authUtils';
@@ -80,28 +81,40 @@ export async function saveActivity(activity: Omit<Activity, 'id' | 'createdAt'>,
 }
 
 let activitiesMemoryCache: Activity[] | null = null;
+let activityOwner = "";
 let activitiesCacheTimestamp = 0;
 const CACHE_TTL = 5 * 60 * 1000;
 
-export function clearActivitiesCache() { activitiesMemoryCache = null; }
+export function clearActivitiesCache() {
+  activitiesMemoryCache = null;
+  try{localStorage.removeItem('streak.activities.'+activityOwner)}catch{}
+}
 export async function getUserActivities(userId: string, force = false): Promise<Activity[]> {
   if (!isCloudSyncableUser(userId)) {
     return getLocalActivities();
   }
-  if (!force && activitiesMemoryCache && Date.now() - activitiesCacheTimestamp < CACHE_TTL) {
+  if (!force && activityOwner===userId && activitiesMemoryCache && Date.now() - activitiesCacheTimestamp < CACHE_TTL) {
     return activitiesMemoryCache;
   }
   try {
+    const key='streak.activities.'+userId, day=getTodayDateKey();
+    const local=getLocalActivities();
+    try{if(!force&&recentSnapshot(local,userId,day,localStorage.getItem(key),Date.now(),CACHE_TTL))return local}catch{}
     const q = query(collection(db, 'activities'), where('userId', '==', userId), orderBy('createdAt', 'desc'));
     logFirestoreRead('activityService:getUserActivities', `activities (userId: ${userId})`);
     const snapshot = await getDocs(q);
     const activities = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Activity));
+    if(!isCloudSyncableUser(userId))return [];
     saveLocalActivities(activities);
+    activityOwner=userId;
+    if(!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites){
+      try{localStorage.setItem(key,day+'|'+Date.now())}catch{}
+    }
     activitiesMemoryCache = activities;
     activitiesCacheTimestamp = Date.now();
     return activities;
   } catch (e) {
-    return getLocalActivities();
+    return getLocalActivities().filter(row=>row.userId===userId);
   }
 }
 

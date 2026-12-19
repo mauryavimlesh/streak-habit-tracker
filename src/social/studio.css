@@ -32,3 +32,17 @@
 .study.thread .quick-timer{background:#211c19;border-radius:16px;border:1px solid #efad8022;padding:8px 10px;flex-wrap:wrap}
 .study.thread .thread-tools input,.study.connect-page .library input{background:#0d0d0e;border-radius:14px;font-size:15px}
 .study.connect-page .requests-link{min-height:40px}
+
+/* Keep spare height below the controls, never between the title and desks. */
+.study.thread .library.thread-tools {align-content:start;gap:10px;padding:14px;border-radius:20px}
+.study.thread .thread-tools h3 {margin:0;line-height:1.4}
+.study.thread :is(h3,span,strong,small,p,article,details,time) {font-family:"Plus Jakarta Sans",Arial,sans-serif!important;letter-spacing:normal}
+.study.thread .thread-tools>div:not([hidden]) {align-content:start;grid-template-columns:minmax(0,1fr)}
+.study.thread .thread-tools details {padding:8px 12px}
+.study.thread .thread-tools summary {line-height:24px;padding:4px 0}
+.study.thread .thread-tools .club-desks button {padding:10px 12px;gap:2px}
+.study.thread .thread-tools .club-desks small {font-size:12px}
+.study.thread .thread-tools .club-desks strong {font-size:14px}
+.study.thread .thread-tools .desk-controls {display:flex;gap:8px}
+.study.thread .thread-tools .desk-controls button {flex:1;min-width:0;padding:6px;font-size:12px}
+.study.thread .thread-tools .desk-controls button[aria-pressed=true] {background:#462c21;color:#ffcaab}
