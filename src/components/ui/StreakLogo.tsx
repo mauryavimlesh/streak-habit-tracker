@@ -20,7 +20,7 @@ export const StreakLogo: React.FC<StreakLogoProps> = ({
 
   return (
     <img
-      src="/logo.png?v=penguin1"
+      src="/penguin-512.png"
       alt={alt}
       width={typeof size === 'number' ? size : undefined}
       height={typeof size === 'number' ? size : undefined}

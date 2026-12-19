@@ -11,7 +11,7 @@ export function PublicFooter() {
           <div className="col-span-2 md:col-span-1 space-y-3">
             <Link to="/" className="flex items-center gap-2">
               <img
-                src="/logo.png"
+                src="/penguin-512.png"
                 alt="STREAK Logo"
                 width={24}
                 height={24}

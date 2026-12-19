@@ -41,10 +41,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       <div className="flex flex-col items-center justify-center gap-4">
         <div className="penguin-intro">
           <img
-            src="/logo.png?v=penguin1"
+            src="/penguin-512.png"
             alt=""
-            width={104}
-            height={104}
+            width={180}
+            height={180}
             decoding="sync"
             fetchPriority="high"
             onLoad={() => setLoaded(true)}

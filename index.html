@@ -31,10 +31,10 @@
     <meta name="twitter:image:alt" content="STREAKLOOP Habit Tracker and Productivity App" />
 
     <!-- Icons & PWA Manifest -->
-    <link rel="icon" type="image/png" href="/logo.png?v=penguin1" />
+    <link rel="icon" type="image/png" href="/penguin-512.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=penguin1" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=penguin1" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=penguin1" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/penguin-180.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
     <!-- Mobile & PWA Configuration -->
@@ -54,7 +54,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
     <!-- Critical Resource Preloads -->
-    <link rel="preload" as="image" type="image/png" href="/logo.png?v=penguin1" fetchpriority="high" />
+    <link rel="preload" as="image" type="image/png" href="/penguin-512.png" fetchpriority="high" />
     <link rel="modulepreload" href="/src/main.tsx" />
     <link rel="modulepreload" href="/src/App.tsx" />
 
@@ -82,6 +82,11 @@
         min-height: 100dvh;
         background-color: #0d0e12;
       }
+      :root { --penguin-size: min(48vmin, 196px); }
+      #initial-pre-splash img, .penguin-intro {
+        width:var(--penguin-size);
+        height:var(--penguin-size);
+      }
       #initial-pre-splash {
         position: fixed;
         inset: 0;
@@ -94,7 +99,6 @@
         z-index: 99999;
         will-change: opacity, transform;
       }
-      @media (prefers-reduced-motion: no-preference) { #initial-pre-splash img { animation: streak-splash-in .18s ease-out both; } }
       @keyframes streak-splash-in {
         0% { opacity: 0; transform: scale(0.92); }
         100% { opacity: 1; transform: scale(1); }
@@ -131,7 +135,7 @@
           "url": "https://streakloop.vercel.app/",
           "logo": {
             "@type": "ImageObject",
-            "url": "https://streakloop.vercel.app/icon-512.png",
+            "url": "https://streakloop.vercel.app/penguin-512.png",
             "width": 512,
             "height": 512
           }
@@ -238,8 +242,8 @@
   <body class="bg-[#0d0e12] text-white antialiased">
     <div id="root">
       <div id="initial-pre-splash" style="position:fixed;inset:0;background:#000000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:99999;">
-        <img src="/logo.png?v=penguin1" alt="STREAKLOOP Logo" width="104" height="104" style="border-radius:24%;width:104px;height:104px;aspect-ratio:1/1;object-fit:contain;" />
-        <span style="font-size:12px;font-weight:700;letter-spacing:0.25em;color:rgba(255,255,255,0.55);text-transform:uppercase;font-family:-apple-system,BlinkMacSystemFont,sans-serif;">STREAKLOOP</span>
+        <img src="/penguin-512.png" alt="STREAKLOOP Logo" width="180" height="180" style="border-radius:24%;aspect-ratio:1/1;object-fit:contain;" />
+        <span style="font-size:14px;font-weight:700;letter-spacing:0.25em;color:rgba(255,255,255,0.55);text-transform:uppercase;font-family:-apple-system,BlinkMacSystemFont,sans-serif;">STREAKLOOP</span>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

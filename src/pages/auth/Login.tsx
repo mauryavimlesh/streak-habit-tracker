@@ -439,7 +439,7 @@ export default function Login() {
                 className="inline-flex items-center gap-2 cursor-pointer group"
               >
                 <img
-                  src="/logo.png"
+                  src="/penguin-512.png"
                   alt="" onError={e => { e.currentTarget.hidden = true; }}
                   width={44}
                   height={44}

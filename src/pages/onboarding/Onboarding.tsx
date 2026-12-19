@@ -319,7 +319,7 @@ export default function Onboarding() {
                 <div className="relative w-[112px] h-[112px] mx-auto mt-2 flex items-center justify-center shrink-0">
                   <div className="absolute inset-0 rounded-full blur-[24px] opacity-40 bg-accent-primary pointer-events-none" />
                   <img
-                    src="/logo.png"
+                    src="/penguin-512.png"
                     alt="STREAK Official Logo"
                     width={112}
                     height={112}

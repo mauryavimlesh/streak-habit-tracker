@@ -23,7 +23,7 @@ export function PublicHeader() {
         {/* Brand Logo */}
         <Link to="/" className="flex items-center gap-2.5 group">
           <img
-            src="/logo.png"
+            src="/penguin-512.png"
             alt="STREAKLOOP Logo"
             width={32}
             height={32}

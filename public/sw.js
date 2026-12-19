@@ -2,7 +2,7 @@
 // Supports Versioned Precaching, Stale-While-Revalidate for Assets, Network-First for Navigation,
 // Safe Controlled Updates, Background Sync, and Notification Actions.
 
-const CACHE_VERSION = 'streak-penguin-1';
+const CACHE_VERSION = 'streak-penguin-2';
 const PRECACHE_NAME = `streak-precache-${CACHE_VERSION}`;
 const STATIC_CACHE = `streak-static-${CACHE_VERSION}`;
 const PAGES_CACHE = `streak-pages-${CACHE_VERSION}`;
@@ -17,12 +17,9 @@ const PRECACHE_URLS = [
   '/manifest.json',
   '/favicon.svg?v=penguin1',
   '/favicon.ico?v=penguin1',
-  '/logo.png?v=penguin1',
-  '/icon-192.png?v=penguin1',
-  '/icon-512.png?v=penguin1',
-  '/icon-maskable-192.png?v=penguin1',
-  '/icon-maskable-512.png?v=penguin1',
-  '/apple-touch-icon.png?v=penguin1',
+  '/penguin-512.png',
+  '/penguin-192.png',
+  '/penguin-180.png',
 ];
 
 // Install: Precaches the application shell.
@@ -159,6 +156,13 @@ self.addEventListener('fetch', (event) => {
           );
         })
     );
+    return;
+  }
+
+  // Installed apps need the current icon URLs, even with a warm shell cache.
+  if (url.origin === self.location.origin && ['/manifest.webmanifest','/manifest.json'].includes(url.pathname)) {
+    event.respondWith(fetch(request, {cache:'no-cache'}).catch(async () =>
+      (await caches.match(url.pathname)) || Response.error()));
     return;
   }
 
