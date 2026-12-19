@@ -4,13 +4,9 @@ interface SplashScreenProps {
   onComplete?: () => void;
 }
 
-/**
- * High-performance, compositor-accelerated STREAK Splash Screen.
- * Displays the original STREAK brand asset centered with native aspect ratio.
- * Free of any distorted containers, masks, or octagonal framing.
- * Preserves the existing smooth fade-out animation sequence.
- */
+// Keep the static HTML splash and React handoff aligned.
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
+  const [loaded, setLoaded] = useState(false);
   const [isRendered, setIsRendered] = useState(true);
   const [isFadingOut, setIsFadingOut] = useState(false);
 
@@ -43,19 +39,33 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       aria-hidden="true"
     >
       <div className="flex flex-col items-center justify-center gap-4">
-        {/* Original STREAK Brand Asset - Centered, native 1:1 aspect ratio, unclipped */}
-        <img
-          src="/logo.png"
-          alt="STREAK"
-          width={104}
-          height={104}
-          className="w-24 h-24 sm:w-28 sm:h-28 aspect-square object-contain select-none pointer-events-none streak-splash-logo-anim drop-shadow-[0_0_24px_rgba(140,238,40,0.35)]"
-          loading="eager"
-          decoding="sync"
-        />
-        <span className="text-xs font-bold tracking-[0.25em] text-white/60 uppercase select-none font-sans">
-          STREAK
-        </span>
+        <div className="penguin-intro">
+          <img
+            src="/logo.png?v=penguin1"
+            alt=""
+            width={104}
+            height={104}
+            decoding="sync"
+            fetchPriority="high"
+            onLoad={() => setLoaded(true)}
+            ref={image => { if (image?.complete && image.naturalWidth) setLoaded(true); }}
+          />
+          {loaded && <svg className="penguin-eyes" viewBox="0 0 500 500" aria-hidden="true">
+            <defs>
+              <clipPath id="penguin-lenses">
+                <circle cx="150.5" cy="236.5" r="70.5" />
+                <circle cx="350.5" cy="236.5" r="69.5" />
+              </clipPath>
+            </defs>
+            <g clipPath="url(#penguin-lenses)">
+              <g className="penguin-lids" fill="#1e274a">
+                <path d="M68 75H238V260Q161 230 68 203Z" />
+                <path d="M266 75H435V218Q339 239 266 256Z" />
+              </g>
+            </g>
+          </svg>}
+        </div>
+        <span className="penguin-wordmark">STREAKLOOP</span>
       </div>
     </div>
   );
