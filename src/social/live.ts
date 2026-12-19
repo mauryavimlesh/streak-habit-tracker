@@ -6,7 +6,9 @@ import type {Row} from './ui';
 
 // Enable only after rules and the membership bridge are provisioned.
 const disabled=import.meta.env.VITE_CONNECT_REALTIME==='false';
-export function useLiveGroup(group:Row,uid:string,admins:Row[],fail:(e:any)=>void){
+export function useLiveGroup(group:Row,uid:string,admins:Row[],fail:(e:any)=>void,inCall=false){
+  const calling=useRef(inCall);
+  calling.current=inCall;
   const [db,ready]=useState<Database|null|undefined>(disabled?null:undefined);
   const connected=useRef('');
   const roster=group.members.join(',');
@@ -19,7 +21,20 @@ export function useLiveGroup(group:Row,uid:string,admins:Row[],fail:(e:any)=>voi
       ready(null);
     };
     let live=true,timer:ReturnType<typeof setTimeout>;
+    let deferred=false;
+    const resume=()=>{
+      if(live&&deferred&&!document.hidden){
+        deferred=false;
+        void check();
+      }
+    };
     const check=async()=>{
+      if(!live)return;
+      if(document.hidden&&!calling.current){
+        deferred=true;
+        ready(undefined);
+        return;
+      }
       try{
         const user=auth.currentUser;
         if(!user||uid!==user.uid)throw Error('Sign in again to use live groups.');
@@ -46,8 +61,9 @@ export function useLiveGroup(group:Row,uid:string,admins:Row[],fail:(e:any)=>voi
         else fail(e);
       }
     };
+    document.addEventListener('visibilitychange',resume);
     void check();
-    return ()=>{live=false;clearTimeout(timer)};
+    return ()=>{live=false;clearTimeout(timer);document.removeEventListener('visibilitychange',resume)};
   },[group.id,uid,roster,roles]);
   return db;
 }

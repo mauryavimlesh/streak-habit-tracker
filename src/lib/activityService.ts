@@ -1,3 +1,4 @@
+import {readOnce} from './readBudget';
 import {recentSnapshot} from './readWindow';
 import { collection, addDoc, getDocs, updateDoc, doc, deleteDoc, query, where, orderBy, serverTimestamp } from 'firebase/firestore';
 import { db } from './firebase';
@@ -102,7 +103,7 @@ export async function getUserActivities(userId: string, force = false): Promise<
     try{if(!force&&recentSnapshot(local,userId,day,localStorage.getItem(key),Date.now(),CACHE_TTL))return local}catch{}
     const q = query(collection(db, 'activities'), where('userId', '==', userId), orderBy('createdAt', 'desc'));
     logFirestoreRead('activityService:getUserActivities', `activities (userId: ${userId})`);
-    const snapshot = await getDocs(q);
+    const snapshot = await readOnce(userId,'Activities',force?'refresh':'all',()=>getDocs(q));
     const activities = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Activity));
     if(!isCloudSyncableUser(userId))return [];
     saveLocalActivities(activities);

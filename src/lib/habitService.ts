@@ -1,3 +1,4 @@
+import {fresh,fullStamp,invalidate,readOnce} from './readBudget';
 import {recentSnapshot} from './readWindow';
 import {getTodayDateKey} from './dateUtils';
 import { db } from './firebase';
@@ -248,6 +249,8 @@ let habitsCacheTimestamp = 0;
 const CACHE_TTL = 5 * 60 * 1000;
 
 export const clearHabitCaches = () => {
+  invalidate(habitsOwner,'Habits');
+  invalidate(logsOwner,'Habit logs');
   try{localStorage.removeItem('streak.fullLogs.'+logsOwner)}catch{}
   habitsMemoryCache = null;
   habitLogsMemoryCache = null;
@@ -260,6 +263,8 @@ export const getUserHabits = async (userId: string, force = false): Promise<Habi
     return deduplicateHabits(local);
   }
 
+  const day=getTodayDateKey();
+  if(!force&&fresh(userId,'Habits',day,local))return deduplicateHabits(local);
   if (!force && habitsOwner === userId && habitsMemoryCache && Date.now() - habitsCacheTimestamp < CACHE_TTL) {
     return habitsMemoryCache;
   }
@@ -271,7 +276,7 @@ export const getUserHabits = async (userId: string, force = false): Promise<Habi
       orderBy('createdAt', 'desc')
     );
     logFirestoreRead('habitService:getUserHabits', `habits (userId: ${userId})`);
-    const snapshot = await getDocs(q);
+    const snapshot = await readOnce(userId,'Habits',force?'refresh':'all',()=>getDocs(q));
     const rawFirestoreHabits = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Habit));
 
     // Reading a dashboard must never delete or overwrite another account's data.
@@ -286,6 +291,7 @@ export const getUserHabits = async (userId: string, force = false): Promise<Habi
       habitsMemoryCache = clean;
       habitsCacheTimestamp = Date.now();
       saveLocalHabits(clean);
+      fullStamp(userId,'Habits',day,snapshot.metadata);
       return clean;
     } else {
       const isInitialized = localStorage.getItem(`streak_habits_initialized_${userId}`);
@@ -754,6 +760,7 @@ export const getHabitLogs = async (userId: string, startDate?: string, endDate?:
 
   try {
     const key='streak.fullLogs.'+userId, day=getTodayDateKey();
+    if(!force&&!startDate&&!endDate&&fresh(userId,'Habit logs',day,local))return local;
     let recent=false;
     try{recent=!force&&!startDate&&!endDate&&recentSnapshot(local,userId,day,localStorage.getItem(key),Date.now(),3600000)}catch{}
     const q = query(
@@ -763,7 +770,7 @@ export const getHabitLogs = async (userId: string, startDate?: string, endDate?:
     );
 
     logFirestoreRead('habitService:getHabitLogs', `habit_logs (userId: ${userId})`);
-    const snapshot = await getDocs(q);
+    const snapshot = await readOnce(userId,'Habit logs',recent?day:force?'refresh':'all',()=>getDocs(q));
     if (!isCloudSyncableUser(userId)) return [];
     const logs = snapshot.docs.map(d => ({ ...d.data(), id: d.id } as HabitLog));
     // Firestore IDs and local IDs differ. Count a habit-day only once, and
@@ -775,6 +782,7 @@ export const getHabitLogs = async (userId: string, startDate?: string, endDate?:
     habitLogsMemoryCache = merged;
     logsCacheTimestamp = Date.now();
     saveLocalLogs(merged);
+    fullStamp(userId,'Habit logs',day,snapshot.metadata);
     if(!recent&&!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites){
       try{if(localStorage.getItem(LOCAL_LOGS_KEY)===JSON.stringify(merged))localStorage.setItem(key,day+'|'+Date.now())}catch{}
     }

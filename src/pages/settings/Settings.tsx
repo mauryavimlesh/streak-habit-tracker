@@ -1,3 +1,4 @@
+import {totals} from '../../lib/readBudget';
 import {Permissions} from '../../social/RequestAlerts';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
@@ -467,6 +468,14 @@ export default function Settings() {
             )}
           </div>
 
+          {user&&!isGuest&&<details className="border-t border-white/10 pt-3 text-sm">
+            <summary className="cursor-pointer font-semibold">Cloud activity on this device</summary>
+            <p className="text-xs text-neutral-400 my-2">Documents received today from tracked queries. Excludes cached results and server-side checks. Firebase billing may differ.</p>
+            {Object.entries(totals(user.uid)).sort((a,b)=>b[1]-a[1]).map(([label,count])=>
+              <div key={label} className="flex justify-between py-1"><span>{label}</span><strong>{count.toLocaleString()}</strong></div>)}
+            {!Object.keys(totals(user.uid)).length&&<small>No tracked documents yet today.</small>}
+          </details>}
+
           {/* Timezone & Day Boundary Diagnostics */}
           <div className="pt-3 border-t border-white/5 flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -595,4 +604,3 @@ export default function Settings() {
     </div>
   );
 }
-

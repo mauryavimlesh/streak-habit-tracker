@@ -1,3 +1,4 @@
+import {observeBatch} from '../lib/readBudget';
 import React,{useState,useEffect,useRef} from 'react';
 import {createPortal} from 'react-dom';
 import {ArrowLeft,Send,Video,Ellipsis,Plus} from 'lucide-react';
@@ -15,16 +16,20 @@ export function pathFor(uid:string,peer:string){
 export function Direct({uid,peer,back,profile}:{uid:string;peer:Row;back:()=>void;profile:()=>void}){
   const path=pathFor(uid,peer.friendUid);
   const [messages,set]=useState<Row[]>([]),[error,warn]=useState('');
-  useEffect(()=>onSnapshot(query(collection(db,path),orderBy('at','desc'),limit(40)),snap=>{
+  useEffect(()=>{
+    const measure=observeBatch(uid,'Inbox');
+    return onSnapshot(query(collection(db,path),orderBy('at','desc'),limit(40)),{includeMetadataChanges:true},snap=>{
+    measure(snap);
     if(!snap.metadata.fromCache||snap.metadata.hasPendingWrites)set(snap.docs.map(d=>({...d.data(),id:d.id})));
-  },()=>{set([]);warn('Chat unavailable. Check your connection and friendship.')}),[path]);
+  },()=>{set([]);warn('Chat unavailable. Check your connection and friendship.')});},[path]);
   return <Thread uid={uid} name={'@'+peer.friendUsername} subtitle="Direct message" back={back} profile={profile}
     rows={messages} error={error} remove={m=>deleteDoc(ref(path+'/'+m.id))}
     send={async body=>{await addDoc(collection(db,path),{by:uid,body,at:stamp()})}}/>;
 }
-type Props={uid:string;name:string;subtitle:string;back:()=>void;profile?:()=>void;rows:Row[];send:(body:string)=>Promise<unknown>;error?:string;tools?:React.ReactNode;video?:React.ReactNode;bar?:React.ReactNode;extra?:(m:Row)=>React.ReactNode;remove?:(m:Row)=>Promise<void>};
-export function Thread({uid,name,subtitle,back,profile,rows,send,tools,video,bar,extra,remove,error}:Props){
-  const [page,change]=useState(''),[text,edit]=useState(''),[busy,wait]=useState(false),[issue,warn]=useState(''),[action,select]=useState('');
+type Props={draft?:{current:string};uid:string;name:string;subtitle:string;back:()=>void;profile?:()=>void;rows:Row[];send:(body:string)=>Promise<unknown>;error?:string;tools?:React.ReactNode;video?:React.ReactNode;bar?:React.ReactNode;extra?:(m:Row)=>React.ReactNode;remove?:(m:Row)=>Promise<void>};
+export function Thread({draft,uid,name,subtitle,back,profile,rows,send,tools,video,bar,extra,remove,error}:Props){
+  const [page,change]=useState(''),[text,setText]=useState(draft?.current||''),[busy,wait]=useState(false),[issue,warn]=useState(''),[action,select]=useState('');
+  const edit=(value:string)=>{if(draft)draft.current=value;setText(value)};
   const shell=useRef<HTMLElement>(null);
   useEffect(()=>{
     const viewport=window.visualViewport;
@@ -96,17 +101,26 @@ export function Preview({uid,peer,label}:{uid:string;peer:string;label:string}){
     if(!node||!('IntersectionObserver' in window))return;
     let off:(()=>void)|undefined;
     let visible=false;
+    let delay:ReturnType<typeof setTimeout>;
     const update=()=>{
-      if(document.hidden||!visible){off?.();off=undefined;return}
+      clearTimeout(delay);
+      if(document.hidden||!visible){
+        delay=setTimeout(()=>{off?.();off=undefined},8000);
+        return;
+      }
       if(off)return;
-      off=onSnapshot(query(collection(db,path),orderBy('at','desc'),limit(1)),snap=>{
+      delay=setTimeout(()=>{
+      const measure=observeBatch(uid,'Inbox');
+      off=onSnapshot(query(collection(db,path),orderBy('at','desc'),limit(1)),{includeMetadataChanges:true},snap=>{
+        measure(snap);
         if(!snap.metadata.fromCache){const m=snap.docs[0];set(m?{...m.data(),id:m.id}:null)}
       },()=>set(null));
+      },600);
     };
     const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update()});
     observer.observe(node);
     document.addEventListener('visibilitychange',update);
-    return ()=>{observer.disconnect();off?.();document.removeEventListener('visibilitychange',update)};
+    return ()=>{clearTimeout(delay);observer.disconnect();off?.();document.removeEventListener('visibilitychange',update)};
   },[path]);
   return <small ref={el}>{last?(last.by===uid?'You · ':'')+(meetCode(String(last.body))?'Google Meet':String(last.body)):label}</small>
 }

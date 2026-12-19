@@ -1,3 +1,4 @@
+import {fresh,fullStamp,readOnce,observeBatch} from './readBudget';
 import { db } from './firebase';
 import {
   collection,
@@ -331,7 +332,7 @@ export async function getAllTasks(userId?: string): Promise<TaskItem[]> {
       return [...globalTasksCache];
     }
     const q = query(collection(db, 'tasks'), where('userId', '==', userId));
-    const snapshot = await getDocs(q);
+    const snapshot = await readOnce(userId,"Tasks","all",()=>getDocs(q));
     const rawFirestoreTasks: TaskItem[] = snapshot.docs.map((docSnap) => {
       const data = docSnap.data();
       return {
@@ -629,6 +630,8 @@ export async function toggleTaskComplete(taskId: string, userId?: string, skipSy
 
 // Only reuse a confirmed server snapshot, never the optimistic startup value.
 let taskSnapshotReady = false;
+let listenerDay = '';
+let generation=0;
 let globalTasksListener: (() => void) | null = null;
 let globalTasksCache: TaskItem[] | null = null;
 const taskSubscribers = new Set<(tasks: TaskItem[]) => void>();
@@ -638,7 +641,8 @@ let cleanupTimeoutId: ReturnType<typeof setTimeout> | null = null;
 // Subscribe to tasks with real-time Firestore sync & local storage fallback
 export function subscribeToTasks(
   userId: string | undefined,
-  onUpdate: (tasks: TaskItem[]) => void
+  onUpdate: (tasks: TaskItem[]) => void,
+  homeDay = ''
 ): () => void {
   // Clear any pending teardown immediately since a new subscriber has connected
   if (cleanupTimeoutId) {
@@ -646,8 +650,11 @@ export function subscribeToTasks(
     cleanupTimeoutId = null;
   }
 
-  // If user changed, tear down old listener cleanly
-  if (globalUserId !== userId) {
+  // Calendar needs the complete dataset. An already live full query also serves Home.
+  if (globalUserId !== userId || (listenerDay && listenerDay!==homeDay)) {
+    generation++;
+    listenerDay='';
+    taskSnapshotReady=false;
     if (globalTasksListener) {
       try {
         globalTasksListener();
@@ -666,7 +673,7 @@ export function subscribeToTasks(
   if (globalTasksCache) {
     onUpdate(globalTasksCache);
   } else {
-    const local = deduplicateTasks(readLocalTasks());
+    const local = deduplicateTasks(readLocalTasks()).filter(task=>!userId || task.userId===userId || (!task.userId&&task.id.startsWith('temp_task_')));
     globalTasksCache = local;
     onUpdate(local);
   }
@@ -680,11 +687,19 @@ export function subscribeToTasks(
   if (!globalTasksListener) {
     taskSnapshotReady = false;
     try {
-      const q = query(collection(db, 'tasks'), where('userId', '==', userId));
+      const day=getTodayDateKey();
+      const narrow=homeDay===day&&fresh(userId,'Tasks',day,globalTasksCache||[],3600000)?day:'';
+      listenerDay=narrow;
+      const token=++generation;
+      const measure=observeBatch(userId,'Tasks');
+      const q = query(collection(db, 'tasks'), where('userId', '==', userId),...(narrow?[where('date','==',narrow)]:[]));
       globalTasksListener = onSnapshot(
-        q,
+        q,{includeMetadataChanges:true},
         (snapshot) => {
-          if (globalUserId !== userId || !isCloudSyncableUser(userId)) return;
+          if (token!==generation || globalUserId !== userId || !isCloudSyncableUser(userId)) return;
+          // A partial SDK cache must not erase the last complete device snapshot.
+          if(snapshot.metadata.fromCache)return;
+          measure(snapshot);
 
           const rawFirestoreTasks: TaskItem[] = snapshot.docs.map((docSnap) => {
             const data = docSnap.data();
@@ -728,7 +743,11 @@ export function subscribeToTasks(
           const taskMap = new Map<string, TaskItem>();
           firestoreTasks.forEach((t) => taskMap.set(t.id, t));
           currentLocal.forEach((t) => {
-            if (!taskMap.has(t.id) && t.id.startsWith('temp_task_')) {
+            if(narrow && t.userId===userId && t.date!==narrow && !taskMap.has(t.id)){
+              taskMap.set(t.id,t);
+              return;
+            }
+            if (!taskMap.has(t.id) && t.id.startsWith('temp_task_') && (!t.userId || t.userId===userId)) {
               const contentKey = `${t.title.trim().toLowerCase()}_${t.date}_${(t.time || '').trim()}_${t.type || 'task'}`;
               if (!seenContent.has(contentKey)) {
                 taskMap.set(t.id, t);
@@ -738,10 +757,13 @@ export function subscribeToTasks(
           const merged = deduplicateTasks(Array.from(taskMap.values()));
           saveLocalTasks(merged);
           globalTasksCache = merged;
-          taskSnapshotReady = !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites;
-          taskSubscribers.forEach((cb) => cb(merged));
+          taskSnapshotReady = !narrow && !snapshot.metadata.hasPendingWrites;
+          if(taskSnapshotReady)fullStamp(userId,'Tasks',day,snapshot.metadata);
         },
         (err) => {
+          if(token!==generation)return;
+          globalTasksListener=null;
+          listenerDay='';
           taskSnapshotReady = false;
           console.warn('Firestore tasks subscription error:', err);
         }
@@ -764,6 +786,8 @@ export function subscribeToTasks(
           } catch (err) {
             console.warn('Error during tasks listener unsubscribe:', err);
           }
+          generation++;
+          listenerDay='';
           globalTasksListener = null;
           globalTasksCache = null;
         }

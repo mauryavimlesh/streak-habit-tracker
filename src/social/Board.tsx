@@ -1,3 +1,4 @@
+import {observeBatch} from '../lib/readBudget';
 import {auth,db} from '../lib/firebase';
 import {rankScores} from './rankings';
 import { StreakLeaderboardView } from '../premium/StreakLeaderboardView';
@@ -34,8 +35,10 @@ function scoreFeed(uid:string){
     clearTimeout(background);
     if(document.hidden){background=setTimeout(pause,60000);return}
     if(closed||stop||!listeners.size||auth.currentUser?.uid!==uid)return;
+    const measure=observeBatch(uid,'Rankings');
     stop=onSnapshot(collection(db,'focusScores'),{includeMetadataChanges:true},snap=>{
       if(auth.currentUser?.uid!==uid||snap.metadata.fromCache||closed)return;
+      measure(snap);
       rows=snap.docs.map(doc=>({...doc.data(),id:doc.id}));
       listeners.forEach(l=>l.next(rows));
     },e=>{listeners.forEach(l=>{l.next([]);l.fail(e)});close()});

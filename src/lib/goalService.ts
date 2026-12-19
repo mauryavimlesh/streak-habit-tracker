@@ -1,3 +1,4 @@
+import {fresh,fullStamp,invalidate,readOnce} from './readBudget';
 import { db } from './firebase';
 import {
   collection,
@@ -321,9 +322,11 @@ export async function ensureDailyGoalTasks(userId?: string) {
 
 let goalsMemoryCache: Goal[] | null = null;
 let goalsCacheTimestamp = 0;
+let syncedGoalsOwner='';
 const CACHE_TTL = 5 * 60 * 1000;
 
 export function clearGoalsCache() {
+  invalidate(syncedGoalsOwner,'Goals');
   goalsMemoryCache = null;
 }
 
@@ -333,14 +336,18 @@ export async function getUserGoals(userId?: string, force = false): Promise<Goal
     return deduplicateGoals(local);
   }
 
-  if (!force && goalsMemoryCache && Date.now() - goalsCacheTimestamp < CACHE_TTL) {
+  const day=getTodayDateKey();
+  if(!force&&fresh(userId,'Goals',day,local))return deduplicateGoals(local);
+  if (!force && syncedGoalsOwner===userId && goalsMemoryCache && goalsMemoryCache.every(row=>row.userId===userId) && Date.now() - goalsCacheTimestamp < CACHE_TTL) {
     return goalsMemoryCache;
   }
 
   try {
     const q = query(collection(db, 'goals'), where('userId', '==', userId));
     logFirestoreRead('goalService:getUserGoals', `goals (userId: ${userId})`);
-    const snapshot = await getDocs(q);
+    const snapshot = await readOnce(userId,'Goals',force?'refresh':'all',()=>getDocs(q));
+    if(!isCloudSyncableUser(userId))return [];
+    syncedGoalsOwner=userId;
     const rawFirestoreGoals: Goal[] = snapshot.docs.map((docSnap) => {
       const data = docSnap.data();
       return {
@@ -397,6 +404,7 @@ export async function getUserGoals(userId?: string, force = false): Promise<Goal
     if (firestoreGoals.length > 0) {
       const clean = deduplicateGoals(firestoreGoals);
       saveLocalGoals(clean);
+      fullStamp(userId,'Goals',day,snapshot.metadata);
       localStorage.setItem(GOALS_INITIALIZED_KEY, 'true');
       goalsMemoryCache = clean;
       goalsCacheTimestamp = Date.now();

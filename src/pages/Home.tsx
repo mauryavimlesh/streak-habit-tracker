@@ -213,7 +213,7 @@ export default function Home() {
       setAllTasks(tasksData);
       const filtered = tasksData.filter((t) => t.date === todayStr);
       setTodayTasks(filtered);
-    });
+    }, todayStr);
     return () => unsubscribe();
   }, [user?.uid, todayStr]);
 

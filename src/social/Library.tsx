@@ -1,3 +1,4 @@
+import {observeBatch} from '../lib/readBudget';
 import {Thread} from './Thread';
 import {useLiveGroup,useLiveRows,postLive,deleteLive,clockLive,presence} from './live';
 import {MeetStudy} from './MeetStudy';
@@ -24,12 +25,15 @@ export function Library(props:Props){
   const [title,name]=useState('');
   const [mode,choose]=useState<string>('Silent');
   const [url,change]=useState('');
-  useEffect(()=>onSnapshot(query(collection(db,'connectGroups'),where('members','array-contains',me.uid)),{includeMetadataChanges:true},snap=>{
+  useEffect(()=>{
+    const measure=observeBatch(me.uid,'Groups');
+    return onSnapshot(query(collection(db,'connectGroups'),where('members','array-contains',me.uid)),{includeMetadataChanges:true},snap=>{
     if(!snap.metadata.fromCache && !snap.metadata.hasPendingWrites){
+      measure(snap);
       setError('');
       setGroups(snap.docs.map(d=>({...d.data(),id:d.id})));
     }
-  },err=>{setGroups([]);setError(err.code==='resource-exhausted'?'Groups paused. Cloud usage limit reached.':'Private groups unavailable. Reopen Groups to retry.');props.fail(err)}),[me.uid]);
+  },err=>{setGroups([]);setError(err.code==='resource-exhausted'?'Groups paused. Cloud usage limit reached.':'Private groups unavailable. Reopen Groups to retry.');props.fail(err)});},[me.uid]);
   useEffect(()=>{
     const offline=()=>{select('');setGroups([])};
     window.addEventListener('offline',offline);
@@ -72,10 +76,11 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   const host=g.host===me.uid;
   const admins=useRows(base+'/admins',stop);
   const metadata=useRows(base+'/board',stop);
-  const transport=useLiveGroup(g,me.uid,admins,stop);
+  const transport=useLiveGroup(g,me.uid,admins,stop,!!call);
   const realtimeEnabled=transport!==null;
   const live=transport||null;
   const channel='live/'+g.id;
+  const draft=React.useRef('');
   const [archive,showArchive]=useState(false);
   const oldSeats=useRows(!realtimeEnabled&&multiplayer?base+'/seats':'',stop);
   const [older,showOlder]=useState(false);
@@ -158,7 +163,7 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   },[mine,seconds===0,roundOver]);
   if(privateError)return <button onClick={back}>Group sync paused · Back to groups</button>;
   if(realtimeEnabled&&!live)return <button onClick={back}>Connecting securely… · Back to groups</button>;
-  return <Thread name={g.title} uid={me.uid} back={back} subtitle={g.members.length+(g.members.length===1?' member · ':' members · ')+here.length+' here'} rows={chat.filter(m=>!blocked.includes(m.by))} send={send}
+  return <Thread draft={draft} name={g.title} uid={me.uid} back={back} subtitle={g.members.length+(g.members.length===1?' member · ':' members · ')+here.length+' here'} rows={chat.filter(m=>!blocked.includes(m.by))} send={send}
     bar={<div className="quick-timer">
       {!older&&recentChat.length===15&&<button onClick={()=>showOlder(true)}>Load earlier messages</button>}
       {shared&&visible&&<small>Sharing stats</small>}

@@ -1,8 +1,9 @@
+import {observeBatch} from '../lib/readBudget';
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { collection, query, onSnapshot, QueryConstraint } from 'firebase/firestore';
 import { X, Copy, Share2 } from 'lucide-react';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { ref } from './cloud';
 export type Run = (job: () => Promise<unknown>, success?: string) => Promise<void>;
 export type Row = Record<string, any> & { id: string };
@@ -12,9 +13,11 @@ export function useRows(path: string, fail: (error: any) => void, ...filters: Qu
   useEffect(() => {
     set(undefined);
     if (!path) return;
+    const measure=observeBatch(auth.currentUser?.uid,path.startsWith('connectGroups/')?'Groups':'Connect');
     return onSnapshot(
       query(collection(db, path), ...filters),
-      (snap) => set({path,rows:snap.docs.map((d) => ({ ...d.data(), id: d.id }))}),
+      {includeMetadataChanges:true},
+      (snap) => {measure(snap);set({path,rows:snap.docs.map((d) => ({ ...d.data(), id: d.id }))})},
       fail,
     );
   }, [path]);
