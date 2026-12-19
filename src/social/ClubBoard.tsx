@@ -79,9 +79,9 @@ export async function removeMember(base:string,uid:string,ban?:string){
   return batch.commit();
 }
 type Props=IdentityProps&{live:import('firebase/database').Database|null;base:string;group:Row;fail:(e:any)=>void;blocked:string[];clock:Row|null|undefined;now:number;board:Row[];manager:boolean;startRound:(minutes:number)=>void};
-export function ClubBoard({live,base,group,fail,run,me,clock,now,board,manager,blocked,startRound}:Props){
+export function ClubBoard({visible,live,base,group,fail,run,me,clock,now,board,manager,blocked,startRound}:Props&{visible:boolean}){
   const [expanded,expand]=useState(false);
-  const rows=useRows(expanded?base+'/progress':'',fail);
+  const rows=useRows(visible&&expanded?base+'/progress':'',fail);
   const self=rows.find(r=>r.id===me.uid);
   const [text,edit]=useState('');
   const [bio,setBio]=useState('');

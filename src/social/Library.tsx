@@ -1,3 +1,9 @@
+import {groupTimer} from './groupTimer';
+import {DurationPicker} from './DurationPicker';
+import {STOPWATCH,validMinutes} from './flexible';
+import {pausePath,togglePause} from './cloud';
+import {Drawer,useRecord} from './ui';
+import type {Pause} from './pause';
 import {observeBatch} from '../lib/readBudget';
 import {Thread} from './Thread';
 import {useLiveGroup,useLiveRows,postLive,deleteLive,clockLive,presence} from './live';
@@ -66,12 +72,15 @@ export function Library(props:Props){
 }
 function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Row;back:()=>void}){
   const base='connectGroups/'+g.id, seat=ref(base+'/seats/'+me.uid);
-  const [shared,share]=useState(()=>typeof localStorage!=='undefined'&&localStorage.getItem('desk:'+me.uid)!=='off'&&localStorage.getItem('stats:'+me.uid)==='on'), [call,dial]=useState('');
+  const hiddenKey='hideDesk:'+me.uid+':'+g.id;
+  const privateKey='privateStats:'+me.uid+':'+g.id;
+  const [shared,share]=useState(()=>typeof localStorage!=='undefined'&&!localStorage.getItem(hiddenKey)&&!localStorage.getItem(privateKey)&&localStorage.getItem('desk:'+me.uid)!=='off'&&localStorage.getItem('stats:'+me.uid)==='on'), [call,dial]=useState('');
   const [video,setVideo]=useState(''),[playing,play]=useState('');
   const [privateError,deny]=useState(false);
   const stop=(e:any)=>{deny(true);dial('');fail(e)};
   const multiplayer=g.members.length>1;
   const [manage,manageOpen]=useState(false);
+  const [infoOpen,showInfo]=useState(false);
   const now=useTime();
   const host=g.host===me.uid;
   const admins=useRows(base+'/admins',stop);
@@ -112,26 +121,51 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   const [selectedDesk,desk]=useState('');
 
 
-  const [visible,setVisible]=useState(()=>typeof localStorage==='undefined'||localStorage.getItem('desk:'+me.uid)!=='off');
+  const [visible,setVisible]=useState(()=>typeof localStorage==='undefined'||(!localStorage.getItem(hiddenKey)&&localStorage.getItem('desk:'+me.uid)!=='off'));
 
   
   
   const subject='Library '+g.id;
   const running=clock?.started?.toMillis();
-  const mine=running && clock?.subject===subject;
-  const seconds=mine?Math.max(0,clock!.minutes*60-Math.floor((now-running)/1000)):0;
-  const busy=mine&&seconds>0;
+  const mine=!!running && clock?.subject===subject;
+  const [minutes,choose]=useState(g.mode==='Pomodoro'?25:50);
+  const [picker,configure]=useState(false);
+  const [saving,lock]=useState(false);
+  const [problem,report]=useState('');
+  const pending=React.useRef(false);
+  const attempted=React.useRef(0);
+  const state=useRecord(mine?pausePath(me.uid):'',stop);
+  const ready=clock!==undefined&&(!mine||state!==undefined);
+  const timer=groupTimer(mine?running:0,clock?.minutes||0,now,state as unknown as Pause,joined);
+  const busy=mine&&ready&&!timer.done&&!timer.paused;
+  async function control(job:()=>Promise<unknown>){
+    if(pending.current)return;
+    pending.current=true;lock(true);report('');
+    try{await job()}catch(e:any){
+      report(e?.code==='resource-exhausted'?'Cloud limit reached. Session not confirmed.':e?.code?'Could not sync the timer. Try again.':e?.message||'Check your connection.');
+      fail(e);
+    }finally{pending.current=false;lock(false)}
+  }
+  function hideStats(){
+    share(false);
+    try{localStorage.setItem(privateKey,'1')}catch{}
+  }
+  function toggleDesk(){
+    if(visible){dial('');hideStats()}
+    try{if(visible)localStorage.setItem(hiddenKey,'1');else localStorage.removeItem(hiddenKey)}catch{}
+    setVisible(!visible);
+  }
   // No server presence traffic until a second member is admitted.
   const here=multiplayer?activeSeats<Row>(seats,g.members,blocked,now):visible?[{
     id:me.uid,handle:me.handle,status:busy?'Studying':'Break',call,
     ...privacyStats(shared,clock?.total||0,shared?calculateGlobalHabitStreak(readLocalHabits(),readLocalLogs()).currentStreak:0)
   } as Row]:[];
-  const endFocus=()=>run(async()=>{
+  const endFocus=()=>control(async()=>{
     const n=await finish(me,running,Date.now());
     setJoined(0);
-    showRecap('Session complete · '+displayTime(n)+' saved · '+here.length+' here');
+    showRecap(n?displayTime(n)+' saved to Focus history':'Under one minute · no minutes added');
   });
-  const roundOver=!!joined&&now>=joined;
+
 
   
   useEffect(()=>{
@@ -159,21 +193,32 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
   },[call,busy,shared,clock?.total,privateError,visible,multiplayer,me.handle,live,realtimeEnabled]);
   useEffect(()=>()=>{if(!realtimeEnabled&&multiplayer)void deleteDoc(seat).catch(()=>{})},[base,multiplayer,realtimeEnabled]);
   useEffect(()=>{
-    if(mine && (!seconds||roundOver))void endFocus();
-  },[mine,seconds===0,roundOver]);
+    if(!mine){setJoined(0);return}
+    if(ready&&timer.done&&!saving&&attempted.current!==running){
+      attempted.current=running;
+      void endFocus();
+    }
+  },[mine,ready,timer.done,running,saving]);
   if(privateError)return <button onClick={back}>Group sync paused · Back to groups</button>;
   if(realtimeEnabled&&!live)return <button onClick={back}>Connecting securely… · Back to groups</button>;
-  return <Thread draft={draft} name={g.title} uid={me.uid} back={back} subtitle={g.members.length+(g.members.length===1?' member · ':' members · ')+here.length+' here'} rows={chat.filter(m=>!blocked.includes(m.by))} send={send}
-    bar={<div className="quick-timer">
+  return <Thread infoOpen={showInfo} draft={draft} name={g.title} uid={me.uid} back={back} subtitle={g.members.length+(g.members.length===1?' member · ':' members · ')+here.length+' here'} rows={chat.filter(m=>!blocked.includes(m.by))} send={send}
+    bar={<div className="quick-timer group-focus">
+      <div className="group-controls">
+        {mine?<><strong role="timer">{ready?timer.text:'…'}</strong>
+          {!joined&&!timer.done&&<button disabled={!ready||saving} onClick={()=>control(()=>togglePause(me.uid,running))}>{timer.paused?'Resume':'Pause'}</button>}
+          <button className="primary" disabled={!ready||saving} onClick={endFocus}>{saving?'Saving…':'End & save'}</button></>
+          :running?<span>Timer active elsewhere</span>:<>
+          <button aria-label="Change study duration" onClick={()=>configure(true)}>{minutes===STOPWATCH?'Stopwatch':minutes+' min'} ⌄</button>
+          <button className="primary" disabled={!ready||saving} onClick={()=>control(async()=>{
+            setJoined(0);showRecap('');await start(me,'',minutes,subject)
+          })}>{saving?'Starting…':ready?'Start focus':'Connecting…'}</button></>}
+      </div>
+      {picker&&<TimeOptions initial={minutes} save={n=>{choose(n);configure(false)}} close={()=>configure(false)}/>}
       {!older&&recentChat.length===15&&<button onClick={()=>showOlder(true)}>Load earlier messages</button>}
-      {shared&&visible&&<small>Sharing stats</small>}
+      {shared&&visible&&<small>Sharing time & streak</small>}
       {call&&<button onClick={()=>dial('')}>Leave call</button>}
-    {!!recap&&<article role="status">{recap}</article>}
-    {mine&&<div className="connect-clock" role="timer">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</div>}
-    <div className="lib-actions">
-      <button className="primary"  disabled={!!running&&!mine} onClick={()=>mine?endFocus():run(async()=>{setJoined(0);showRecap('');await start(me,'',g.mode==='Pomodoro'?25:50,subject)})}>
-        {mine?'End & save':running?'Timer active elsewhere':'Start focus · '+(g.mode==='Pomodoro'?25:50)+' min'}</button>
-    </div></div>}
+      {(problem||recap)&&<button role="status" onClick={()=>{report('');showRecap('')}}>{problem||recap} ×</button>}
+    </div>}
     video={<>
     <MeetStudy send={send} key={me.uid} me={me} group={g} chat={live?liveChat:chat} blocked={blocked} active={!!call}/>
 
@@ -224,17 +269,17 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
       </div>}
     </article>)}
     <div className="desk-controls">
-    <button disabled={!visible} aria-pressed={shared} onClick={()=>share(!shared)}>{shared?'Hide stats':'Share time & streak'}</button>
-    <button onClick={()=>{if(visible){dial('');share(false)}setVisible(!visible)}}>{visible?(call?'Go invisible · leave call':'Hide my desk'):'Show my desk'}</button>
+    <button disabled={!visible} aria-pressed={shared} onClick={()=>{if(shared)hideStats();else share(true)}}>{shared?'Hide stats':'Share time & streak'}</button>
+    <button onClick={toggleDesk}>{visible?(call?'Go invisible · leave call':'Hide my desk'):'Show my desk'}</button>
     </div>
     {!visible&&<small>Desk hidden. Messages and previously shared profiles remain visible.</small>}
-    <ClubBoard live={live} {...{base,group:g,me,fail:stop,run,clock,blocked,now,board,manager}} startRound={(minutes:number)=>run(async()=>{
-      if(!synced?.focus)return;
+    <ClubBoard visible={infoOpen} live={live} {...{base,group:g,me,fail:stop,run,clock,blocked,now,board,manager}} startRound={(minutes:number)=>control(async()=>{
+      if(!ready||running||!synced?.focus)return;
       await start(me,'',minutes,subject);setJoined(synced.end);showRecap('');
     })}/>
     <details onToggle={e=>manageOpen(e.currentTarget.open)}><summary>Members & privacy</summary>
       {host&&<>
-        {manage&&<Access base={base} group={g} run={run} fail={stop} friends={friends}/>}
+        {infoOpen&&manage&&<Access base={base} group={g} run={run} fail={stop} friends={friends}/>}
         <button onClick={()=>run(()=>updateDoc(ref(base),{locked:!g.locked}))}>{g.locked?'Unlock additions':'Lock additions'}</button>
         {friends.filter(f=>!g.members.includes(f.friendUid)&&!g.locked&&g.members.length<12).map(f=>
           <button key={f.id} onClick={()=>run(()=>updateDoc(ref(base),{members:arrayUnion(f.friendUid),added:f.friendUid}))}>＋ Add @{f.friendUsername}</button>)}
@@ -263,4 +308,12 @@ function Inside({group:g,back,me,run,fail,friends,blocked,clock}:Props&{group:Ro
 
       {(host||m.by===me.uid)&&<button onClick={()=>run(()=>live&&m.realtime?deleteLive(live,channel,m.id):deleteDoc(ref(base+'/chat/'+m.id)))}>Delete</button>}
 </>}/>;
+}
+
+function TimeOptions({initial,save,close}:{initial:number;save:(n:number)=>void;close:()=>void}){
+  const [value,pick]=useState(initial);
+  return <Drawer name="Study time" close={close}>
+    <DurationPicker value={value} choose={pick}/>
+    <button className="primary wide" disabled={!validMinutes(value)&&value!==STOPWATCH} onClick={()=>save(value)}>Done</button>
+  </Drawer>
 }

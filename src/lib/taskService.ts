@@ -359,31 +359,19 @@ export async function getAllTasks(userId?: string): Promise<TaskItem[]> {
       };
     });
 
-    // Check if Firestore had duplicate documents and clean them up asynchronously
+    // Group matching entries for display only. Reading must never delete user data.
     const seenContent = new Map<string, string>(); // contentKey -> primaryDocId
-    const duplicateDocIdsToDelete: string[] = [];
     const firestoreTasks: TaskItem[] = [];
 
     for (const t of rawFirestoreTasks) {
       if (t.isArchived) continue;
       const contentKey = `${t.title.trim().toLowerCase()}_${t.date}_${(t.time || '').trim()}_${t.type || 'task'}`;
-      if (seenContent.has(contentKey)) {
-        duplicateDocIdsToDelete.push(t.id);
-      } else {
+      if (!seenContent.has(contentKey)) {
         seenContent.set(contentKey, t.id);
         firestoreTasks.push(t);
       }
     }
 
-    if (duplicateDocIdsToDelete.length > 0) {
-      duplicateDocIdsToDelete.forEach(async (id) => {
-        try {
-          await deleteDoc(doc(db, 'tasks', id));
-        } catch {
-          // ignore background cleanup error
-        }
-      });
-    }
 
     if (firestoreTasks.length > 0) {
       // Retain only temporary local tasks created very recently that haven't synced yet
@@ -642,7 +630,8 @@ let cleanupTimeoutId: ReturnType<typeof setTimeout> | null = null;
 export function subscribeToTasks(
   userId: string | undefined,
   onUpdate: (tasks: TaskItem[]) => void,
-  homeDay = ''
+  homeDay = '',
+  todayOnly = false
 ): () => void {
   // Clear any pending teardown immediately since a new subscriber has connected
   if (cleanupTimeoutId) {
@@ -688,7 +677,7 @@ export function subscribeToTasks(
     taskSnapshotReady = false;
     try {
       const day=getTodayDateKey();
-      const narrow=homeDay===day&&fresh(userId,'Tasks',day,globalTasksCache||[],3600000)?day:'';
+      const narrow=homeDay===day&&(todayOnly||fresh(userId,'Tasks',day,globalTasksCache||[],3600000))?day:'';
       listenerDay=narrow;
       const token=++generation;
       const measure=observeBatch(userId,'Tasks');

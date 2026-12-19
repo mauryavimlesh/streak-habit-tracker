@@ -111,12 +111,12 @@ export async function join(id: string, me: Identity) {
   });
 }
 export async function start(me: Identity, id: string, minutes: number, subject: string, host = false) {
-  const batch = writeBatch(db);
+  return runTransaction(db,async batch=>{
+  const clock = clockRef(me.uid);
+  const old = await batch.get(clock);
+  if (old.data()?.started) throw Error('Finish your running session first.');
   if (host) batch.update(roomRef(id), { started: stamp() });
   if (id) batch.update(person(id, me.uid), { status: 'Focusing', seen: stamp(), reaction: '' });
-  const clock = clockRef(me.uid);
-  const old = await getDoc(clock);
-  if (old.data()?.started) throw Error('Finish your running session first.');
   batch.set(
     clock,
     {
@@ -128,7 +128,7 @@ export async function start(me: Identity, id: string, minutes: number, subject: 
     },
     { merge: true },
   );
-  await batch.commit();
+  },{maxAttempts:2});
 }
 // Keep pause state private and shared across the owner's devices. A stale
 // pause from a previous clock cannot affect the next session.

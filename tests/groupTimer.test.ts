@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {groupTimer} from '../src/social/groupTimer';
+import {STOPWATCH} from '../src/social/flexible';
+import {changePause} from '../src/social/pause';
+const start=10000;
+const paused=changePause(undefined,start,start+30000);
+assert.deepEqual(groupTimer(start,1,start+120000,paused),{paused:true,done:false,text:'00:30'});
+const resumed=changePause(paused,start,start+120000);
+assert.equal(groupTimer(start,1,start+149999,resumed).done,false);
+assert.equal(groupTimer(start,1,start+150000,resumed).done,true);
+assert.equal(groupTimer(start,STOPWATCH,start+3661000,undefined).text,'01:01:01');
+assert.equal(groupTimer(start,STOPWATCH,start+120000,paused).text,'00:30');
+assert.equal(groupTimer(start+1,1,start+62000,paused).done,true);
+assert.equal(groupTimer(start,25,start+10000,undefined,start+10000).done,true);
+assert.equal(groupTimer(0,0,10000,undefined).done,false);

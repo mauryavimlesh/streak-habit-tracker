@@ -6,7 +6,7 @@ async function test(n, hidden, hybrid=false) {
     let liveSeats=0;
     let writes = 0, subs = [], effects = [], ticks = [];
     const ctx = {
-        React, ...React, Thread:()=>null, MeetStudy:()=>null, realtimeEnabled:hybrid, useLiveGroup:()=>hybrid?{}:null, useLiveRows:()=>[],
+        React, ...React, useRecord:()=>null,groupTimer:()=>({done:false,paused:false}),STOPWATCH:52560000,Thread:()=>null, MeetStudy:()=>null, realtimeEnabled:hybrid, useLiveGroup:()=>hybrid?{}:null, useLiveRows:()=>[],
         presence:()=>{liveSeats++;return ()=>{}},  videoId: () => '', ref: () => null, useRows: path => { if (path)
             subs.push(path); return []; }, limit: () => { }, orderBy: () => { }, useTime: Date.now, roundAt: () => null, activeSeats: () => [], ClubBoard: () => null, Access: () => { throw Error('access mounted'); }, useEffect: f => effects.push(f), privacyStats: () => ({ total: -1, streak: -1 }), document: { hidden, addEventListener() { }, removeEventListener() { } }, window: { addEventListener() { }, removeEventListener() { } }, setInterval: f => ticks.push(f), clearInterval() { }, stamp: Date.now, setDoc: async () => { writes++; }, deleteDoc: async () => { }
     };

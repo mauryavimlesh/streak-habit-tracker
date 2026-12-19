@@ -95,6 +95,7 @@ export default function Home() {
   const { profile, user, isGuest } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const compactHome=params.get('view')!=='dashboard';
   // useTimer removed to prevent global rerenders
 
   // Prefer user's real or guest name
@@ -213,9 +214,9 @@ export default function Home() {
       setAllTasks(tasksData);
       const filtered = tasksData.filter((t) => t.date === todayStr);
       setTodayTasks(filtered);
-    }, todayStr);
+    }, compactHome?todayStr:'', compactHome);
     return () => unsubscribe();
-  }, [user?.uid, todayStr]);
+  }, [user?.uid, todayStr,compactHome]);
 
   useEffect(() => {
     const lastSyncStr = localStorage.getItem('lastSyncTime');
@@ -233,6 +234,7 @@ export default function Home() {
     if (user) {
       const { ensureDailyGoalTasks } = await import('../lib/goalService');
       await ensureDailyGoalTasks(user.uid);
+      if(compactHome)return;
       const [a, g] = await Promise.all([
         getUserActivities(user.uid),
         getUserGoals(user.uid)
@@ -359,7 +361,7 @@ export default function Home() {
       window.removeEventListener('streak_sleep_updated', onSleepUpdated);
       window.removeEventListener('streak_goals_updated', onGoalsUpdated);
     };
-  }, [user?.uid]);
+  }, [user?.uid,compactHome]);
 
   // Reset cached progress even when the next day has no log yet.
   const loadedDay = React.useRef(todayStr);
@@ -749,7 +751,7 @@ export default function Home() {
     <button className="p-3 text-orange-300" onClick={()=>navigate('/focus?local=1')}>Study offline →</button>
     {!offline&&<button className="p-3 text-orange-300" onClick={()=>location.reload()}>Retry sync</button>}
   </div>;
-  if (params.get('view') !== 'dashboard') {
+  if (compactHome) {
     return <HabitDashboard habits={displayedHabits.filter(h => !h.archived && h.id)}
       logs={logs} today={todayStr} streak={globalStreak} progress={localProgress}
       toggle={handleToggleHabitComplete} message={syncToastMessage}

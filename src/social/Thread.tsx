@@ -26,10 +26,11 @@ export function Direct({uid,peer,back,profile}:{uid:string;peer:Row;back:()=>voi
     rows={messages} error={error} remove={m=>deleteDoc(ref(path+'/'+m.id))}
     send={async body=>{await addDoc(collection(db,path),{by:uid,body,at:stamp()})}}/>;
 }
-type Props={draft?:{current:string};uid:string;name:string;subtitle:string;back:()=>void;profile?:()=>void;rows:Row[];send:(body:string)=>Promise<unknown>;error?:string;tools?:React.ReactNode;video?:React.ReactNode;bar?:React.ReactNode;extra?:(m:Row)=>React.ReactNode;remove?:(m:Row)=>Promise<void>};
-export function Thread({draft,uid,name,subtitle,back,profile,rows,send,tools,video,bar,extra,remove,error}:Props){
+type Props={infoOpen?:(on:boolean)=>void;draft?:{current:string};uid:string;name:string;subtitle:string;back:()=>void;profile?:()=>void;rows:Row[];send:(body:string)=>Promise<unknown>;error?:string;tools?:React.ReactNode;video?:React.ReactNode;bar?:React.ReactNode;extra?:(m:Row)=>React.ReactNode;remove?:(m:Row)=>Promise<void>};
+export function Thread({infoOpen,draft,uid,name,subtitle,back,profile,rows,send,tools,video,bar,extra,remove,error}:Props){
   const [page,change]=useState(''),[text,setText]=useState(draft?.current||''),[busy,wait]=useState(false),[issue,warn]=useState(''),[action,select]=useState('');
   const edit=(value:string)=>{if(draft)draft.current=value;setText(value)};
+  useEffect(()=>{infoOpen?.(page==='info')},[page,infoOpen]);
   const shell=useRef<HTMLElement>(null);
   useEffect(()=>{
     const viewport=window.visualViewport;

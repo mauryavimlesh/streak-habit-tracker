@@ -1,5 +1,5 @@
 // Counts documents delivered, not Firestore billing. Store only fixed labels and numbers.
-type Source='Tasks'|'Habits'|'Habit logs'|'Activities'|'Goals'|'Connect'|'Groups'|'Inbox'|'Rankings';
+type Source='Journal'|'Tasks'|'Habits'|'Habit logs'|'Activities'|'Goals'|'Connect'|'Groups'|'Inbox'|'Rankings';
 type Meta={fromCache:boolean;hasPendingWrites:boolean};
 type Batch={metadata:Meta;size:number;docChanges:()=>readonly unknown[]};
 const dayKey=()=>new Date().toLocaleDateString('en-CA');

@@ -1,3 +1,4 @@
+import {readOnce} from './readBudget';
 import { db } from './firebase';
 import {
   collection,
@@ -75,7 +76,7 @@ export function deduplicateJournal(entries: JournalEntry[]): JournalEntry[] {
 
   for (const entry of entries) {
     if (!entry || !entry.text) continue;
-    const contentKey = `${entry.date}_${(entry.title || '').trim().toLowerCase()}_${entry.text.trim().toLowerCase().slice(0, 40)}`;
+    const contentKey = entry.id || JSON.stringify([entry.date,entry.time,entry.title,entry.text]);
     if (entry.id && seenIds.has(entry.id)) continue;
     if (seenContent.has(contentKey)) continue;
 
@@ -111,6 +112,7 @@ export function saveLocalJournal(entries: JournalEntry[]): void {
   }
 }
 
+let journalOwner='';
 let journalMemoryCache: JournalEntry[] | null = null;
 let journalCacheTimestamp = 0;
 const CACHE_TTL = 5 * 60 * 1000;
@@ -122,17 +124,19 @@ export function clearJournalCache() {
 export async function getUserJournal(userId?: string, force = false): Promise<JournalEntry[]> {
   const local = readLocalJournal();
   if (!isCloudSyncableUser(userId)) {
-    return deduplicateJournal(local);
+    return deduplicateJournal(local.filter(row=>isGuestRecord(userId)?isGuestRecord(row.userId):row.userId===userId));
   }
 
-  if (!force && journalMemoryCache && Date.now() - journalCacheTimestamp < CACHE_TTL) {
+  if (!force && journalOwner===userId && journalMemoryCache && journalMemoryCache.every(e=>e.userId===userId) && Date.now() - journalCacheTimestamp < CACHE_TTL) {
     return journalMemoryCache;
   }
 
   try {
     const q = query(collection(db, 'journal_logs'), where('userId', '==', userId));
     logFirestoreRead('journalService:getUserJournal', `journal_logs (userId: ${userId})`);
-    const snapshot = await getDocs(q);
+    const snapshot = await readOnce(userId,'Journal',force?'refresh':'all',()=>getDocs(q));
+    if(!isCloudSyncableUser(userId))return [];
+    journalOwner=userId;
     const rawFirestoreEntries: JournalEntry[] = snapshot.docs.map((docSnap) => {
       const data = docSnap.data();
       return {
@@ -153,31 +157,7 @@ export async function getUserJournal(userId?: string, force = false): Promise<Jo
       };
     });
 
-    // Deduplicate in Firestore
-    const seenContent = new Map<string, string>();
-    const duplicateDocIdsToDelete: string[] = [];
-    const firestoreEntries: JournalEntry[] = [];
-
-    for (const e of rawFirestoreEntries) {
-      const contentKey = `${e.date}_${(e.title || '').trim().toLowerCase()}_${e.text.trim().toLowerCase().slice(0, 40)}`;
-      if (seenContent.has(contentKey)) {
-        duplicateDocIdsToDelete.push(e.id);
-      } else {
-        seenContent.set(contentKey, e.id);
-        firestoreEntries.push(e);
-      }
-    }
-
-    if (duplicateDocIdsToDelete.length > 0) {
-      duplicateDocIdsToDelete.forEach(async (id) => {
-        try {
-          await deleteDoc(doc(db, 'journal_logs', id));
-        } catch {
-          // ignore
-        }
-      });
-    }
-
+    const firestoreEntries=rawFirestoreEntries;
     if (firestoreEntries.length > 0) {
       const clean = deduplicateJournal(firestoreEntries);
       saveLocalJournal(clean);
@@ -193,11 +173,11 @@ export async function getUserJournal(userId?: string, force = false): Promise<Jo
         journalCacheTimestamp = Date.now();
         return [];
       }
-      return deduplicateJournal(local);
+      return deduplicateJournal(local.filter(row=>isGuestRecord(userId)?isGuestRecord(row.userId):row.userId===userId));
     }
   } catch (err) {
     console.warn('Firestore journal query fallback to local:', err);
-    return deduplicateJournal(local);
+    return deduplicateJournal(local.filter(row=>isGuestRecord(userId)?isGuestRecord(row.userId):row.userId===userId));
   }
 }
 

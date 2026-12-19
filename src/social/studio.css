@@ -46,3 +46,10 @@
 .study.thread .thread-tools .desk-controls {display:flex;gap:8px}
 .study.thread .thread-tools .desk-controls button {flex:1;min-width:0;padding:6px;font-size:12px}
 .study.thread .thread-tools .desk-controls button[aria-pressed=true] {background:#462c21;color:#ffcaab}
+
+.study.thread .quick-timer.group-focus{display:flex;flex-wrap:wrap;padding:8px 10px;border-radius:18px;background:linear-gradient(105deg,#30231e,#181617);border:1px solid #eeb89820}
+.study.thread .group-controls{display:flex;align-items:center;gap:6px;flex:1 0 100%;min-width:0;flex-wrap:wrap}
+.study.thread .group-controls strong{font-variant-numeric:tabular-nums;font-size:clamp(16px,5vw,21px);color:#ffd2ad}
+.study.thread .group-controls button{min-height:44px;padding:6px 11px;border-radius:14px;font-size:13px}
+.study.thread .group-controls button.primary{margin-left:auto}
+.study.thread .group-focus small,.study.thread .group-focus [role=status]{color:#ffcfac;font-size:12px}

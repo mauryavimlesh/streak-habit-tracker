@@ -17,8 +17,12 @@ export function useRows(path: string, fail: (error: any) => void, ...filters: Qu
     return onSnapshot(
       query(collection(db, path), ...filters),
       {includeMetadataChanges:true},
-      (snap) => {measure(snap);set({path,rows:snap.docs.map((d) => ({ ...d.data(), id: d.id }))})},
-      fail,
+      (snap) => {
+        if(snap.metadata.fromCache)return;
+        measure(snap);
+        set({path,rows:snap.docs.map((d) => ({ ...d.data(), id: d.id }))});
+      },
+      error=>{set(undefined);fail(error)},
     );
   }, [path]);
   return result?.path===path ? result.rows : EMPTY;
@@ -32,9 +36,9 @@ export function useRecord(path: string, fail: (error: any) => void) {
       ref(path),
       { includeMetadataChanges: true },
       (d) => {
-        if (!d.metadata.hasPendingWrites) set({path,data:d.exists() ? { ...d.data(), id: d.id } : null});
+        if (!d.metadata.fromCache && !d.metadata.hasPendingWrites) set({path,data:d.exists() ? { ...d.data(), id: d.id } : null});
       },
-      fail,
+      error=>{set(undefined);fail(error)},
     );
   }, [path]);
   return result?.path===path ? result.data : undefined;

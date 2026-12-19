@@ -376,30 +376,18 @@ export async function getUserGoals(userId?: string, force = false): Promise<Goal
       };
     });
 
-    // Deduplicate in Firestore
+    // Group matching entries for display only. Reading must never delete user data.
     const seenTitles = new Map<string, string>();
-    const duplicateDocIdsToDelete: string[] = [];
     const firestoreGoals: Goal[] = [];
 
     for (const g of rawFirestoreGoals) {
       const titleKey = (g.title || '').trim().toLowerCase();
-      if (seenTitles.has(titleKey)) {
-        duplicateDocIdsToDelete.push(g.id);
-      } else {
+      if (!seenTitles.has(titleKey)) {
         seenTitles.set(titleKey, g.id);
         firestoreGoals.push(g);
       }
     }
 
-    if (duplicateDocIdsToDelete.length > 0) {
-      duplicateDocIdsToDelete.forEach(async (id) => {
-        try {
-          await deleteDoc(doc(db, 'goals', id));
-        } catch {
-          // ignore
-        }
-      });
-    }
 
     if (firestoreGoals.length > 0) {
       const clean = deduplicateGoals(firestoreGoals);
