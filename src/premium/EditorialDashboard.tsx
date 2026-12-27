@@ -66,18 +66,33 @@ function buildSmoothPath(points: { x: number; y: number }[]): string {
   return d;
 }
 
-function MiniSparkline({ cells, accent = '#f7d154' }: { cells: HeatmapCell[]; accent?: string }) {
-  const slice = cells.slice(-10);
-  const pts = slice.map((c, idx) => {
-    const x = slice.length > 1 ? (idx / (slice.length - 1)) * 68 : 34;
-    const y = c.level >= 2 ? 4 : c.level === 1 ? 11 : 17;
-    return { x, y };
-  });
-  const d = buildSmoothPath(pts);
+const HEATMAP_PALETTE: Record<HabitAccentTheme, string[]> = {
+  emerald: ['rgba(255,255,255,0.08)', 'rgba(52,211,153,0.32)', 'rgba(52,211,153,0.62)', '#34d399'],
+  orange: ['rgba(255,255,255,0.08)', 'rgba(251,146,60,0.32)', 'rgba(251,146,60,0.64)', '#fb923c'],
+  rose: ['rgba(255,255,255,0.08)', 'rgba(251,113,133,0.32)', 'rgba(251,113,133,0.64)', '#fb7185'],
+  indigo: ['rgba(255,255,255,0.08)', 'rgba(129,140,248,0.34)', 'rgba(129,140,248,0.65)', '#818cf8'],
+  cyan: ['rgba(255,255,255,0.08)', 'rgba(34,211,238,0.32)', 'rgba(34,211,238,0.64)', '#22d3ee'],
+  amber: ['rgba(255,255,255,0.08)', 'rgba(250,204,21,0.32)', 'rgba(250,204,21,0.64)', '#facc15'],
+};
+
+function MiniHeatmapBox({ cells, theme }: { cells: HeatmapCell[]; theme: HabitAccentTheme }) {
+  const palette = HEATMAP_PALETTE[theme] || HEATMAP_PALETTE.amber;
   return (
-    <svg viewBox="0 0 70 21" className="w-[70px] h-[21px] shrink-0" aria-hidden="true">
-      <path d={d} fill="none" stroke={accent} strokeWidth="2" strokeLinecap="round" />
-    </svg>
+    <div
+      className="grid grid-flow-col grid-rows-7 gap-[3px] p-2 rounded-xl bg-black/20 border border-white/[0.06] shrink-0"
+      aria-label="10-week habit checkup heatmap"
+    >
+      {cells.map((c, idx) => (
+        <span
+          key={(c.date || 'future') + idx}
+          title={c.label}
+          className="w-[7px] h-[7px] sm:w-[8px] sm:h-[8px] rounded-[2px] transition-colors"
+          style={{
+            background: c.date ? palette[Math.min(3, Math.max(0, c.level))] : 'rgba(255,255,255,0.03)',
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -163,7 +178,7 @@ export function EditorialDashboard({
     <div className="ed-frame w-full p-0 lg:p-4">
       <div className="ed-canvas max-w-[1440px] mx-auto min-h-dvh lg:min-h-[calc(100dvh-2rem)] lg:rounded-[34px] flex overflow-hidden shadow-2xl">
         {/* Desktop Slim Dark Vertical Icon Rail */}
-        <aside className="ed-rail hidden lg:flex flex-col items-center justify-between w-[72px] shrink-0 py-6">
+        <aside className="ed-rail hidden lg:flex lg:sticky lg:top-0 lg:h-[calc(100dvh-2rem)] flex-col items-center justify-between w-[72px] shrink-0 py-5">
           <div className="flex flex-col items-center gap-6">
             <button
               type="button"
@@ -467,14 +482,14 @@ export function EditorialDashboard({
                 <button
                   type="button"
                   onClick={() => onNavigate('/analytics')}
-                  className="col-span-5 rounded-2xl overflow-hidden bg-[#2b2726] border border-white/10 p-1.5 flex flex-col items-center hover:border-amber-300/40 transition cursor-pointer"
+                  className="col-span-5 rounded-2xl overflow-hidden bg-[#35302f] border border-white/10 p-2 flex flex-col items-center hover:border-amber-300/40 transition cursor-pointer"
                 >
                   <img
                     src="/streak-badge-3d.jpg"
                     alt="Streak Flame Trophy"
-                    className="w-full h-24 object-cover rounded-xl"
+                    className="w-full h-24 object-contain rounded-xl"
                   />
-                  <span className="text-[10px] font-medium text-white/70 py-1">Streak Trophy</span>
+                  <span className="text-[10px] font-medium text-white/75 pt-1">Streak Trophy</span>
                 </button>
               </section>
             </div>
@@ -494,22 +509,15 @@ export function EditorialDashboard({
                   aria-label="Filter habits"
                   value={filter}
                   onChange={(e) => setFilter(e.target.value as 'all' | 'done' | 'todo')}
+                  style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none', backgroundImage: 'none' }}
                   className="appearance-none pl-4 pr-9 py-2 rounded-full bg-white/[0.08] border border-white/12 text-xs font-semibold text-white outline-none cursor-pointer hover:bg-white/[0.12] transition"
                 >
                   <option value="all" className="bg-[#1b1919] text-white">All Habits ({totalCount})</option>
                   <option value="done" className="bg-[#1b1919] text-white">Completed ({doneCount})</option>
                   <option value="todo" className="bg-[#1b1919] text-white">Remaining ({totalCount - doneCount})</option>
                 </select>
-                <ChevronDown className="w-3.5 h-3.5 text-white/65 pointer-events-none absolute right-3" />
+                <ChevronDown className="w-3.5 h-3.5 text-white/70 pointer-events-none absolute right-3" />
               </div>
-            </div>
-
-            {/* Subtle Column Headers (Desktop) */}
-            <div className="hidden md:grid grid-cols-12 gap-3 px-4 text-[11px] font-medium text-white/45">
-              <span className="col-span-5">Habit</span>
-              <span className="col-span-2">Streak</span>
-              <span className="col-span-2">Today</span>
-              <span className="col-span-3 text-right pr-2">Trend</span>
             </div>
 
             {filteredHabits.length === 0 ? (
@@ -524,7 +532,7 @@ export function EditorialDashboard({
                 </button>
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {filteredHabits.map((h) => {
                   const isBusy = busy === h.id;
                   const recentDone = h.recentCells.slice(-7).filter((c) => c.level >= 2).length;
@@ -532,41 +540,60 @@ export function EditorialDashboard({
                   return (
                     <div
                       key={h.id}
-                      className="ed-row rounded-2xl px-3.5 sm:px-4 py-3 grid grid-cols-12 gap-3 items-center"
+                      className="ed-row rounded-[22px] p-4 space-y-3.5 flex flex-col justify-between"
                     >
-                      {/* Thumbnail + Title */}
+                      {/* Top Row: Thumbnail + Title + More */}
+                      <div className="flex items-center justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() => onSelectHabit(h)}
+                          className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
+                        >
+                          <div
+                            className={`w-10 h-10 rounded-xl bg-gradient-to-br ${THUMB_COLORS[h.theme] || THUMB_COLORS.amber} border border-white/10 flex items-center justify-center shrink-0`}
+                          >
+                            <HabitIcon icon={h.icon} className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-white truncate">{h.name}</p>
+                            <p className="text-[11px] text-white/55 truncate mt-0.5 flex items-center gap-1.5">
+                              <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#f7d154]" />
+                              <span>{h.streak}d streak · {recentPct}% this week</span>
+                            </p>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onSelectHabit(h)}
+                          aria-label={`Open details for ${h.name}`}
+                          className="p-1.5 rounded-full text-white/45 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {/* 10x7 Consistency Checkup Heatmap Box */}
                       <button
                         type="button"
                         onClick={() => onSelectHabit(h)}
-                        className="col-span-8 md:col-span-5 flex items-center gap-3 min-w-0 text-left cursor-pointer"
+                        className="w-full flex justify-start overflow-x-auto no-scrollbar cursor-pointer"
+                        aria-label={`View full heatmap for ${h.name}`}
                       >
-                        <div
-                          className={`w-11 h-11 rounded-xl bg-gradient-to-br ${THUMB_COLORS[h.theme] || THUMB_COLORS.amber} border border-white/10 flex items-center justify-center shrink-0`}
-                        >
-                          <HabitIcon icon={h.icon} className="w-5 h-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-white truncate">{h.name}</p>
-                          <p className="text-[11px] text-white/50 truncate mt-0.5">
-                            {h.category || 'Daily Habit'} · {recentPct}% this week
-                          </p>
-                        </div>
+                        <MiniHeatmapBox cells={h.recentCells} theme={h.theme} />
                       </button>
 
-                      {/* Streak */}
-                      <div className="hidden md:flex col-span-2 items-center gap-1.5 text-xs text-white/85 tabular-nums">
-                        <span className="w-2 h-2 rounded-full bg-[#f7d154]" />
-                        <span>{h.streak}d streak</span>
-                      </div>
-
-                      {/* Check-in toggle */}
-                      <div className="col-span-4 md:col-span-2 flex justify-end md:justify-start">
+                      {/* Bottom Row: Frequency + Check-in Button */}
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span className="text-[11px] text-white/50 capitalize">
+                          {h.category || 'Daily Habit'}
+                        </span>
                         <button
                           type="button"
                           disabled={isBusy}
                           aria-pressed={h.completedToday}
                           onClick={() => onToggleCheckIn(h.id)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
+                          className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
                             h.completedToday
                               ? 'bg-emerald-400/20 border border-emerald-400/40 text-emerald-300'
                               : 'bg-white text-[#141415] hover:bg-white/90'
@@ -574,22 +601,6 @@ export function EditorialDashboard({
                         >
                           {h.completedToday && <Check className="w-3.5 h-3.5 stroke-[2.6]" />}
                           <span>{h.completedToday ? 'Done' : 'Check in'}</span>
-                        </button>
-                      </div>
-
-                      {/* Mini Sparkline + More */}
-                      <div className="hidden md:flex col-span-3 items-center justify-end gap-4">
-                        <MiniSparkline
-                          cells={h.recentCells}
-                          accent={h.completedToday ? '#a7f3d0' : '#f7d154'}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => onSelectHabit(h)}
-                          aria-label={`Open details for ${h.name}`}
-                          className="p-1.5 rounded-full text-white/45 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                        >
-                          <MoreHorizontal className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
