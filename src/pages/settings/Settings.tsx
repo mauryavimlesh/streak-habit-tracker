@@ -121,33 +121,43 @@ export default function Settings() {
     window.location.reload();
   };
 
+  const rawName = profile?.displayName || profile?.name || 'Guest Explorer';
+  const cleanAccountName = !isGuest
+    ? rawName.replace(/^Guest\s+/i, '').trim() || 'Explorer'
+    : rawName;
+
   return (
-    <div className="flex flex-col min-h-screen bg-background text-white pb-24">
+    <div
+      className="flex flex-col min-h-screen text-white pb-28"
+      style={{
+        background:
+          'radial-gradient(ellipse 65% 35% at 20% 0%, rgba(196, 114, 58, 0.14), transparent 65%), #08080a',
+      }}
+    >
       {/* Header */}
-      <header className="sticky top-0 z-20 bg-background/90 backdrop-blur-xl border-b border-white/10 px-5 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-20 bg-[#08080a]/85 backdrop-blur-xl border-b border-white/[0.08] px-5 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-3 max-w-2xl mx-auto w-full">
           <button
             onClick={() => navigate('/more')}
             aria-label="Go back"
-            className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-lg font-bold text-white tracking-tight">Settings</h1>
-            <p className="text-xs text-[#7d8495]">App preferences & account</p>
+            <h1 className="text-lg font-extrabold text-white tracking-tight">Settings &amp; Privacy</h1>
+            <p className="text-[11px] text-white/50">Permissions, preferences &amp; account</p>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-md mx-auto w-full px-5 pt-4 space-y-4">
-        {user&&!isGuest&&<Permissions uid={user.uid}/>}
-        <div className="p-5 rounded-3xl bg-surface-card border border-white/5 space-y-3">
-          <span className="text-[11px] font-semibold text-[#7d8495] uppercase tracking-wider block">
-            Profile & Account
+      <main className="flex-1 max-w-2xl mx-auto w-full px-5 pt-5 space-y-4">
+        <div className="p-5 rounded-3xl bg-[#141418]/95 border border-white/[0.08] space-y-3 backdrop-blur-md">
+          <span className="text-[10px] font-bold text-white/45 uppercase tracking-[0.16em] block">
+            Profile &amp; Account
           </span>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3">
               <UserAvatar
                 avatarUrl={profile?.avatarUrl}
@@ -178,7 +188,7 @@ export default function Settings() {
                   </div>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-white">{profile?.displayName || profile?.name || 'Guest Explorer'}</h3>
+                    <h3 className="text-sm font-bold text-white">{cleanAccountName}</h3>
                     {isGuest && (
                       <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent-primary/15 text-accent-primary border border-accent-primary/30">
                         Guest
@@ -294,9 +304,12 @@ export default function Settings() {
           )}
         </div>
 
+        {/* Permissions & Group Privacy */}
+        {user && !isGuest && <Permissions uid={user.uid} />}
+
         {/* General Preferences */}
-        <div className="p-5 rounded-3xl bg-surface-card border border-white/5 space-y-4">
-          <span className="text-[11px] font-semibold text-[#7d8495] uppercase tracking-wider block">
+        <div className="p-5 rounded-3xl bg-[#141418]/95 border border-white/[0.08] space-y-4 backdrop-blur-md">
+          <span className="text-[10px] font-bold text-white/45 uppercase tracking-[0.16em] block">
             General Preferences
           </span>
 
@@ -377,16 +390,19 @@ export default function Settings() {
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={settings.aiContextSharing}
+              aria-label="Toggle AI Coach Context"
               onClick={() => handleUpdateSetting({ aiContextSharing: !settings.aiContextSharing })}
               className={cn(
-                'w-11 h-6 rounded-full transition-colors relative cursor-pointer',
-                settings.aiContextSharing ? 'bg-accent-primary' : 'bg-white/10'
+                'w-11 h-6 rounded-full transition-colors relative cursor-pointer shrink-0',
+                settings.aiContextSharing ? 'bg-gradient-to-r from-[#f5bb8d] to-[#e08a50]' : 'bg-white/15'
               )}
             >
               <div
                 className={cn(
-                  'w-4 h-4 rounded-full top-1 absolute shadow transition-transform',
-                  settings.aiContextSharing ? 'translate-x-6 bg-black' : 'translate-x-1 bg-white/60'
+                  'w-5 h-5 rounded-full top-0.5 left-0.5 bg-white absolute shadow-sm transition-transform',
+                  settings.aiContextSharing ? 'translate-x-5' : 'translate-x-0'
                 )}
               />
             </button>
@@ -394,19 +410,19 @@ export default function Settings() {
         </div>
 
         {/* App Installation & Offline Data */}
-        <div className="p-5 rounded-3xl bg-surface-card border border-white/5 space-y-4">
-          <span className="text-[11px] font-semibold text-[#7d8495] uppercase tracking-wider block">
-            Installation & Offline Sync
+        <div className="p-5 rounded-3xl bg-[#141418]/95 border border-white/[0.08] space-y-4 backdrop-blur-md">
+          <span className="text-[10px] font-bold text-white/45 uppercase tracking-[0.16em] block">
+            Installation &amp; Offline Sync
           </span>
 
           {/* PWA Home Screen */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl bg-[#a5ff36]/10 border border-[#a5ff36]/20 flex items-center justify-center text-[#a5ff36]">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/25 flex items-center justify-center text-amber-300">
                 <Smartphone className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-white">Install STREAK App</h4>
+                <h4 className="text-xs font-bold text-white">Install STREAKLOOP App</h4>
                 <p className="text-[10px] text-[#7d8495]">
                   {isInstalled ? 'Running as standalone Home Screen app' : 'Add to Home Screen for fast offline tracking'}
                 </p>
@@ -500,9 +516,9 @@ export default function Settings() {
         </div>
 
         {/* Maintenance & Reset */}
-        <div className="p-5 rounded-3xl bg-surface-card border border-white/5 space-y-3">
-          <span className="text-[11px] font-semibold text-[#7d8495] uppercase tracking-wider block">
-            System & Data Reset
+        <div className="p-5 rounded-3xl bg-[#141418]/95 border border-white/[0.08] space-y-3 backdrop-blur-md">
+          <span className="text-[10px] font-bold text-white/45 uppercase tracking-[0.16em] block">
+            System &amp; Data Reset
           </span>
 
           <button
@@ -532,7 +548,7 @@ export default function Settings() {
 
         {/* App Version Info */}
         <div className="text-center py-4 space-y-1">
-          <p className="text-xs font-semibold text-white/80">STREAK • Version {settings.appVersion}</p>
+          <p className="text-xs font-semibold text-white/80">STREAKLOOP • Version {settings.appVersion}</p>
           <p className="text-[11px] text-[#7d8495]">Designed for discipline, clarity & execution</p>
         </div>
 
