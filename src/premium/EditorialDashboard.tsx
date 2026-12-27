@@ -85,19 +85,21 @@ const THUMB_COLORS: Record<HabitAccentTheme, string> = {
 
 function MiniHeatmapBox({ cells, theme }: { cells: HeatmapCell[]; theme: HabitAccentTheme }) {
   const palette = HEATMAP_PALETTE[theme] || HEATMAP_PALETTE.amber;
+  const cols = Math.max(1, Math.ceil(cells.length / 7));
   return (
     <div
-      className="grid grid-flow-col grid-rows-7 gap-[3.5px] p-2.5 rounded-2xl bg-black/25 border border-white/[0.08] shadow-inner shrink-0"
+      className="w-full grid grid-rows-7 grid-flow-col gap-[5px] sm:gap-[6px] p-3 rounded-[20px] bg-black/25 border border-white/[0.08] shadow-inner"
+      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
       aria-label="10-week habit checkup heatmap"
     >
       {cells.map((c, idx) => (
         <span
           key={(c.date || 'future') + idx}
           title={c.label}
-          className="w-[8px] h-[8px] sm:w-[9px] sm:h-[9px] rounded-[2.5px] transition-all"
+          className="w-full aspect-square rounded-[4px] sm:rounded-[5px] transition-all"
           style={{
-            background: c.date ? palette[Math.min(3, Math.max(0, c.level))] : 'rgba(255,255,255,0.03)',
-            boxShadow: c.level >= 2 ? `0 0 6px ${palette[3]}55` : 'none',
+            background: c.date ? palette[Math.min(3, Math.max(0, c.level))] : 'rgba(255,255,255,0.035)',
+            boxShadow: c.level >= 2 ? `0 0 10px ${palette[3]}70` : 'none',
           }}
         />
       ))}
@@ -199,7 +201,7 @@ export function EditorialDashboard({
                 <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55 truncate">
                   {todayLabel}
                 </p>
-                <h1 className="text-[20px] sm:text-[26px] font-bold tracking-[-0.03em] text-white leading-tight truncate">
+                <h1 className="ed-display text-[22px] sm:text-[30px] font-extrabold text-white leading-tight truncate">
                   Streak Overview
                 </h1>
               </div>
@@ -282,7 +284,7 @@ export function EditorialDashboard({
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   <span>Daily Ritual · {doneCount} of {totalCount}</span>
                 </div>
-                <h2 className="text-[29px] sm:text-[44px] leading-[1.03] font-bold tracking-[-0.035em] text-white drop-shadow-sm">
+                <h2 className="ed-display text-[32px] sm:text-[48px] leading-[0.98] font-extrabold text-white drop-shadow-sm">
                   Build Your
                   <br />
                   Momentum
@@ -316,7 +318,7 @@ export function EditorialDashboard({
                     { val: `${doneCount}/${totalCount}`, label: 'Done', dot: 'bg-orange-400', bar: 'bg-orange-400' },
                   ].map((m) => (
                     <div key={m.label} className="min-w-0">
-                      <div className="text-base sm:text-[26px] font-bold text-white leading-none tracking-[-0.03em] tabular-nums truncate">
+                      <div className="ed-display text-lg sm:text-[28px] font-extrabold text-white leading-none tabular-nums truncate">
                         {m.val}
                       </div>
                       <div className="flex items-center gap-1.5 mt-1.5">
@@ -433,7 +435,7 @@ export function EditorialDashboard({
                     </span>
                   </div>
                   <div>
-                    <div className="text-3xl sm:text-[38px] font-bold tracking-[-0.03em] text-[#d9f99d] tabular-nums leading-none">
+                    <div className="ed-display text-3xl sm:text-[42px] font-extrabold text-[#d9f99d] tabular-nums leading-none">
                       {lifetimeXP.toLocaleString()} XP
                     </div>
                     <p className="text-[11px] text-white/60 mt-1.5 flex items-center gap-1.5">
@@ -463,7 +465,7 @@ export function EditorialDashboard({
           <section className="ed-card rounded-[32px] p-5 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base sm:text-lg font-bold tracking-tight text-white">
+                <h2 className="ed-display text-lg sm:text-[22px] font-bold text-white">
                   Your Habits &amp; Checkup Heatmaps
                 </h2>
                 <p className="text-[11px] text-white/55 mt-0.5">
@@ -499,7 +501,15 @@ export function EditorialDashboard({
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div
+                className={`grid gap-4 ${
+                  filteredHabits.length === 1
+                    ? 'grid-cols-1'
+                    : filteredHabits.length === 2 || filteredHabits.length === 4
+                      ? 'grid-cols-1 md:grid-cols-2'
+                      : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+                }`}
+              >
                 {filteredHabits.map((h) => {
                   const isBusy = busy === h.id;
                   const recentDone = h.recentCells.slice(-7).filter((c) => c.level >= 2).length;
@@ -540,11 +550,11 @@ export function EditorialDashboard({
                         </button>
                       </div>
 
-                      {/* 10x7 Consistency Checkup Heatmap Box */}
+                      {/* Full-Width 10x7 Consistency Checkup Heatmap Box */}
                       <button
                         type="button"
                         onClick={() => onSelectHabit(h)}
-                        className="w-full flex justify-center overflow-x-auto no-scrollbar cursor-pointer"
+                        className="w-full block cursor-pointer"
                         aria-label={`View full heatmap for ${h.name}`}
                       >
                         <MiniHeatmapBox cells={h.recentCells} theme={h.theme} />

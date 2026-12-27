@@ -7,6 +7,12 @@
     #0c0c0e;
   color: #f8f5f2;
   position: relative;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.ed-display {
+  font-family: "Bricolage Grotesque", "Plus Jakarta Sans", -apple-system, sans-serif;
+  letter-spacing: -0.04em;
 }
 
 .ed-canvas {
