@@ -33,7 +33,7 @@ export function Library(props:Props){
   const [url,change]=useState('');
   useEffect(()=>{
     const measure=observeBatch(me.uid,'Groups');
-    return onSnapshot(query(collection(db,'connectGroups'),where('members','array-contains',me.uid)),{includeMetadataChanges:true},snap=>{
+    return onSnapshot(query(collection(db,'connectGroups'),where('members','array-contains',me.uid),limit(30)),{includeMetadataChanges:true},snap=>{
     if(!snap.metadata.fromCache && !snap.metadata.hasPendingWrites){
       measure(snap);
       setError('');

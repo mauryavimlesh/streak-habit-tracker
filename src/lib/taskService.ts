@@ -11,6 +11,7 @@ import {
   getDocs,
   query,
   where,
+  limit,
   serverTimestamp,
   onSnapshot,
 } from 'firebase/firestore';
@@ -337,7 +338,7 @@ export async function getAllTasks(userId?: string): Promise<TaskItem[]> {
     if (taskSnapshotReady && globalTasksListener && globalUserId === userId && globalTasksCache) {
       return [...globalTasksCache];
     }
-    const q = query(collection(db, 'tasks'), where('userId', '==', userId));
+    const q = query(collection(db, 'tasks'), where('userId', '==', userId), limit(200));
     const snapshot = await readOnce(userId,"Tasks","all",()=>getDocs(q));
     const rawFirestoreTasks: TaskItem[] = snapshot.docs.map((docSnap) => {
       const data = docSnap.data();

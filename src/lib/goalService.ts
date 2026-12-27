@@ -10,6 +10,7 @@ import {
   getDoc,
   query,
   where,
+  limit,
   serverTimestamp,
   onSnapshot,
   setDoc,
@@ -343,7 +344,7 @@ export async function getUserGoals(userId?: string, force = false): Promise<Goal
   }
 
   try {
-    const q = query(collection(db, 'goals'), where('userId', '==', userId));
+    const q = query(collection(db, 'goals'), where('userId', '==', userId), limit(100));
     logFirestoreRead('goalService:getUserGoals', `goals (userId: ${userId})`);
     const snapshot = await readOnce(userId,'Goals',force?'refresh':'all',()=>getDocs(q));
     if(!isCloudSyncableUser(userId))return [];

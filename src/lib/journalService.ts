@@ -11,6 +11,7 @@ import {
   getDocs,
   query,
   where,
+  limit,
   serverTimestamp,
   onSnapshot,
 } from 'firebase/firestore';
@@ -144,7 +145,7 @@ export async function getUserJournal(userId?: string, force = false): Promise<Jo
   }
 
   try {
-    const q = query(collection(db, 'journal_logs'), where('userId', '==', userId));
+    const q = query(collection(db, 'journal_logs'), where('userId', '==', userId), limit(100));
     logFirestoreRead('journalService:getUserJournal', `journal_logs (userId: ${userId})`);
     const snapshot = await readOnce(userId,'Journal',force?'refresh':'all',()=>getDocs(q));
     if(!isCloudSyncableUser(userId))return [];

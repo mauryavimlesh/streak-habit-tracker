@@ -1,4 +1,4 @@
-import {observeBatch} from '../lib/readBudget';
+import {observeBatch,isQuotaPaused,tripQuotaBreaker} from '../lib/readBudget';
 import {auth,db} from '../lib/firebase';
 import {rankScores} from './rankings';
 import { StreakLeaderboardView } from '../premium/StreakLeaderboardView';
@@ -14,7 +14,15 @@ import type { Props } from './Focus';
 type Subscriber={next:(rows:Row[])=>void;fail:(e:any)=>void};
 function scoreFeed(uid:string){
   const listeners=new Set<Subscriber>();
-  let rows:Row[]=[];
+  const SCORES_CACHE_KEY = 'streak.scoresCache.v1';
+  const SCORES_TTL_MS = 5 * 60 * 1000;
+  let rows:Row[]=(()=>{
+    try{
+      const saved=JSON.parse(localStorage.getItem(SCORES_CACHE_KEY)||'null');
+      if(saved && Array.isArray(saved.rows) && Date.now()-Number(saved.at||0)<SCORES_TTL_MS)return saved.rows;
+    }catch{}
+    return [];
+  })();
   let expiry:ReturnType<typeof setTimeout>;
   let stop:(()=>void)|undefined;
   let background:ReturnType<typeof setTimeout>;
@@ -34,15 +42,27 @@ function scoreFeed(uid:string){
   function visibility(){
     clearTimeout(background);
     if(document.hidden){background=setTimeout(pause,60000);return}
-    if(closed||stop||!listeners.size||auth.currentUser?.uid!==uid)return;
+    if(closed||stop||!listeners.size||auth.currentUser?.uid!==uid||isQuotaPaused())return;
+    try{
+      const saved=JSON.parse(localStorage.getItem(SCORES_CACHE_KEY)||'null');
+      if(saved && Array.isArray(saved.rows) && Date.now()-Number(saved.at||0)<SCORES_TTL_MS){
+        rows=saved.rows;
+        listeners.forEach(l=>l.next(rows));
+        return;
+      }
+    }catch{}
     const measure=observeBatch(uid,'Rankings');
     stop=onSnapshot(query(collection(db,'focusScores'),orderBy('xp','desc'),limit(50)),{includeMetadataChanges:true},snap=>{
       if(auth.currentUser?.uid!==uid||closed)return;
       if(!snap.metadata.fromCache)measure(snap);
       if(snap.metadata.fromCache && snap.empty)return;
       rows=snap.docs.map(doc=>({...doc.data(),id:doc.id}));
+      try{localStorage.setItem(SCORES_CACHE_KEY,JSON.stringify({at:Date.now(),rows}))}catch{}
       listeners.forEach(l=>l.next(rows));
-    },e=>{listeners.forEach(l=>{l.next([]);l.fail(e)});close()});
+    },e=>{
+      if(String(e?.code||'').includes('resource-exhausted'))tripQuotaBreaker();
+      listeners.forEach(l=>{l.next(rows);l.fail(e)});close();
+    });
   }
   document.addEventListener('visibilitychange',visibility);
   return {uid,close,subscribe(listener:Subscriber){

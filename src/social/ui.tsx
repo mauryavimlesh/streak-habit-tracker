@@ -1,4 +1,4 @@
-import {observeBatch} from '../lib/readBudget';
+import {observeBatch,isQuotaPaused,tripQuotaBreaker} from '../lib/readBudget';
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { collection, query, onSnapshot, QueryConstraint } from 'firebase/firestore';
@@ -12,7 +12,7 @@ export function useRows(path: string, fail: (error: any) => void, ...filters: Qu
   const [result, set] = useState<{path:string;rows:Row[]}>();
   useEffect(() => {
     set(undefined);
-    if (!path) return;
+    if (!path || isQuotaPaused()) return;
     const measure=observeBatch(auth.currentUser?.uid,path.startsWith('connectGroups/')?'Groups':'Connect');
     return onSnapshot(
       query(collection(db, path), ...filters),
@@ -22,7 +22,10 @@ export function useRows(path: string, fail: (error: any) => void, ...filters: Qu
         if (snap.metadata.fromCache && snap.empty) return;
         set({path,rows:snap.docs.map((d) => ({ ...d.data(), id: d.id }))});
       },
-      error=>{set(undefined);fail(error)},
+      error=>{
+        if(String(error?.code||'').includes('resource-exhausted'))tripQuotaBreaker();
+        set(undefined);fail(error);
+      },
     );
   }, [path]);
   return result?.path===path ? result.rows : EMPTY;
@@ -31,14 +34,17 @@ export function useRecord(path: string, fail: (error: any) => void) {
   const [result, set] = useState<{path:string;data:Row|null}>();
   useEffect(() => {
     set(undefined);
-    if (!path) return;
+    if (!path || isQuotaPaused()) return;
     return onSnapshot(
       ref(path),
       { includeMetadataChanges: true },
       (d) => {
         if (!d.metadata.fromCache && !d.metadata.hasPendingWrites) set({path,data:d.exists() ? { ...d.data(), id: d.id } : null});
       },
-      error=>{set(undefined);fail(error)},
+      error=>{
+        if(String(error?.code||'').includes('resource-exhausted'))tripQuotaBreaker();
+        set(undefined);fail(error);
+      },
     );
   }, [path]);
   return result?.path===path ? result.data : undefined;
