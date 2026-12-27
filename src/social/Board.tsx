@@ -5,7 +5,7 @@ import { StreakLeaderboardView } from '../premium/StreakLeaderboardView';
 import type {LeaderboardEntry,LeaderboardScope} from '../premium/types';
 import React, { useState } from 'react';
 import { Sprout, Share2, Trophy } from 'lucide-react';
-import {collection,onSnapshot, deleteDoc, orderBy, limit, updateDoc } from 'firebase/firestore';
+import {collection,query,onSnapshot, deleteDoc, orderBy, limit, updateDoc } from 'firebase/firestore';
 import { displayTime, league, periods, tally } from './core';
 import { scoreRef, publish } from './cloud';
 import { Drawer, Row, useRows, useRecord } from './ui';
@@ -36,9 +36,10 @@ function scoreFeed(uid:string){
     if(document.hidden){background=setTimeout(pause,60000);return}
     if(closed||stop||!listeners.size||auth.currentUser?.uid!==uid)return;
     const measure=observeBatch(uid,'Rankings');
-    stop=onSnapshot(collection(db,'focusScores'),{includeMetadataChanges:true},snap=>{
-      if(auth.currentUser?.uid!==uid||snap.metadata.fromCache||closed)return;
-      measure(snap);
+    stop=onSnapshot(query(collection(db,'focusScores'),orderBy('xp','desc'),limit(50)),{includeMetadataChanges:true},snap=>{
+      if(auth.currentUser?.uid!==uid||closed)return;
+      if(!snap.metadata.fromCache)measure(snap);
+      if(snap.metadata.fromCache && snap.empty)return;
       rows=snap.docs.map(doc=>({...doc.data(),id:doc.id}));
       listeners.forEach(l=>l.next(rows));
     },e=>{listeners.forEach(l=>{l.next([]);l.fail(e)});close()});

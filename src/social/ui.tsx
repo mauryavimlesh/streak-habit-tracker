@@ -18,8 +18,8 @@ export function useRows(path: string, fail: (error: any) => void, ...filters: Qu
       query(collection(db, path), ...filters),
       {includeMetadataChanges:true},
       (snap) => {
-        if(snap.metadata.fromCache)return;
-        measure(snap);
+        if (!snap.metadata.fromCache) measure(snap);
+        if (snap.metadata.fromCache && snap.empty) return;
         set({path,rows:snap.docs.map((d) => ({ ...d.data(), id: d.id }))});
       },
       error=>{set(undefined);fail(error)},
