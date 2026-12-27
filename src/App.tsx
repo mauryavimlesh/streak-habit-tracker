@@ -45,6 +45,7 @@ const InviteLanding = lazy(() => import('./pages/InviteLanding'));
 
 // Public SEO Pages & Guides
 const LandingPage = lazy(() => import('./pages/public/LandingPage'));
+const LeaderboardPreview = lazy(() => import('./pages/public/LeaderboardPreview'));
 const HabitsGuide = lazy(() => import('./pages/public/HabitsGuide'));
 const GoalsGuide = lazy(() => import('./pages/public/GoalsGuide'));
 const TasksGuide = lazy(() => import('./pages/public/TasksGuide'));
@@ -153,6 +154,13 @@ function ProtectedRoute({ children, member = false, allowIndex = false }: { chil
       {children}
     </>
   );
+}
+
+function LeaderboardRoute() {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <RouteSkeleton />;
+  if (isAuthenticated) return <Navigate to="/social?tab=rankings" replace />;
+  return <LeaderboardPreview />;
 }
 
 function PublicOrProtected({
@@ -334,8 +342,8 @@ function AnimatedAppRoutes() {
               }
             />
 
-            {/* Direct Leaderboard Route */}
-            <Route path="/leaderboard" element={<Navigate to="/social?tab=rankings" replace />} />
+            {/* Direct Leaderboard Route (public preview for guests & local explorers, live rankings for signed-in members) */}
+            <Route path="/leaderboard" element={<LeaderboardRoute />} />
             <Route path="/profile" element={<Navigate to="/more" replace />} />
 
             {/* Fallback */}

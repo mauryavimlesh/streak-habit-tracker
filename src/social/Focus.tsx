@@ -10,6 +10,9 @@ import { ArrowUpRight, Headphones, Square, Play, Plus, Share2, Youtube } from 'l
 import { codeValid, duration, displayTime, MIN, videoId } from './core';
 import { Identity, createRoom, finish, join, person, roomRef, stamp, start, pausePath, togglePause } from './cloud';
 import { Drawer, Share, Row, Run, useRecord, useRows, useTime, Avatar } from './ui';
+import { readLocalHabits, logHabit } from '../lib/habitService';
+import { getTodayDateKey } from '../lib/dateUtils';
+import { onHabitCompleted } from '../lib/eventDispatcher';
 
 export type Props = {
   key?: string;
@@ -338,6 +341,44 @@ export function Session({ deviceOwner='guest', id = '', me, clock, run, fail, fr
       document.removeEventListener('visibilitychange', beat);
     };
   }, [id, me.uid, !!member, room?.closed, people.length > 1]);
+  const [autoLoggedHabit, setAutoLoggedHabit] = useState<string | null>(null);
+
+  const tryAutoLogFocusHabit = async (sessionSubject: string) => {
+    try {
+      const habits = readLocalHabits().filter((h) => !h.archived && h.id);
+      if (habits.length === 0) return;
+      const needle = (sessionSubject || '').trim().toLowerCase();
+      const keywords = ['study', 'focus', 'deep work', 'read', 'revision', 'physics', 'coding'];
+      const match =
+        (needle && habits.find((h) => h.name.toLowerCase().includes(needle) || needle.includes(h.name.toLowerCase()))) ||
+        habits.find((h) => keywords.some((kw) => h.name.toLowerCase().includes(kw)));
+      if (!match || !match.id) return;
+
+      const todayStr = getTodayDateKey();
+      const target = match.targetValue || 1;
+      await logHabit({
+        habitId: match.id,
+        userId: me.uid || 'local',
+        date: todayStr,
+        status: 'completed',
+        progressValue: target,
+        targetValue: target,
+        minimumTarget: match.minimumTarget ?? target,
+        targetUnit: match.targetUnit,
+        note: `Auto-logged from Focus session${sessionSubject ? `: ${sessionSubject}` : ''}`,
+      });
+      await onHabitCompleted({
+        userId: me.uid || 'local',
+        habitId: match.id,
+        habitName: match.name,
+        category: match.category,
+      });
+      setAutoLoggedHabit(match.name);
+    } catch (err) {
+      console.warn('Auto habit log from focus skipped:', err);
+    }
+  };
+
   const stop = () =>
     run(async () => {
       if (guest) {
@@ -354,11 +395,17 @@ export function Session({ deviceOwner='guest', id = '', me, clock, run, fail, fr
         setLocalPause(null);
         setSolo(0);
         result(0);
+        if (seconds >= 60) {
+          void tryAutoLogFocusHabit(task.trim());
+        }
         if(!saved)throw Error("Timer stopped. Browser storage unavailable, session not saved.");
         return;
       }
       const n = await finish(me, startAt, end);
       result(n);
+      if (n >= 1) {
+        void tryAutoLogFocusHabit(task.trim());
+      }
     });
   useEffect(() => {
     if (ready && !paused && running && end && now >= end + 1200 && progress.current !== (startAt || solo)) {
@@ -502,11 +549,18 @@ export function Session({ deviceOwner='guest', id = '', me, clock, run, fail, fr
           </p>
         )}
         {earned !== null && !running && (
-          <div role="status">
-            {guest ? 'Session finished' : earned + ' min saved · +' + earned + ' Focus XP'}{' '}
-            <button onClick={() => rest(Date.now() + 5 * MIN)}>
-              {breakEnd > now ? 'Break ' + duration(breakEnd - now) : '5 min break'}
-            </button>
+          <div role="status" className="space-y-2">
+            <div>
+              {guest ? 'Session finished' : earned + ' min saved · +' + earned + ' Focus XP'}{' '}
+              <button onClick={() => rest(Date.now() + 5 * MIN)}>
+                {breakEnd > now ? 'Break ' + duration(breakEnd - now) : '5 min break'}
+              </button>
+            </div>
+            {autoLoggedHabit && (
+              <p className="text-xs font-semibold text-amber-300">
+                Auto-checked habit: {autoLoggedHabit} (+10 XP)
+              </p>
+            )}
           </div>
         )}
       </div>
