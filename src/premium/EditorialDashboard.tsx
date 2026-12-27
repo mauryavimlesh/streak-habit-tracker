@@ -483,14 +483,18 @@ export function EditorialDashboard({
                 <button
                   type="button"
                   onClick={() => onNavigate('/analytics')}
-                  className="col-span-5 rounded-[22px] overflow-hidden bg-[#35302f] border border-white/15 p-2 flex flex-col items-center hover:border-amber-300/45 transition shadow-inner cursor-pointer"
+                  className="col-span-5 relative rounded-[22px] overflow-hidden border border-white/15 h-[132px] sm:h-[138px] hover:border-amber-300/45 transition shadow-inner cursor-pointer group"
                 >
                   <img
                     src="/streak-badge-3d.jpg"
                     alt="Streak Flame Trophy"
-                    className="w-full h-24 object-contain rounded-xl"
+                    className="absolute inset-0 w-full h-full object-cover object-center scale-105 group-hover:scale-110 transition-transform duration-300"
                   />
-                  <span className="text-[10px] font-semibold text-white/75 pt-1">Streak Trophy</span>
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-2.5 py-2 text-center">
+                    <span className="text-[10px] font-semibold tracking-wide text-white/95">
+                      Streak Trophy
+                    </span>
+                  </div>
                 </button>
               </section>
             </div>
