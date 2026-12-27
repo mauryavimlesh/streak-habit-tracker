@@ -83,26 +83,61 @@ const THUMB_COLORS: Record<HabitAccentTheme, string> = {
   amber: 'from-[#4f3b18] to-[#1f180c] text-[#fde047]',
 };
 
-function MiniHeatmapBox({ cells, theme }: { cells: HeatmapCell[]; theme: HabitAccentTheme }) {
+const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+function WeekCheckupStrip({
+  cells,
+  theme,
+  completedToday,
+}: {
+  cells: HeatmapCell[];
+  theme: HabitAccentTheme;
+  completedToday: boolean;
+}) {
   const palette = HEATMAP_PALETTE[theme] || HEATMAP_PALETTE.amber;
-  const cols = Math.max(1, Math.ceil(cells.length / 7));
+  const last7 = cells.slice(-7);
   return (
     <div
-      className="w-full grid grid-rows-7 grid-flow-col gap-[5px] sm:gap-[6px] p-3 rounded-[20px] bg-black/25 border border-white/[0.08] shadow-inner"
-      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-      aria-label="10-week habit checkup heatmap"
+      className="w-full grid grid-cols-7 gap-1.5 pt-1"
+      aria-label="7-day habit checkup strip"
     >
-      {cells.map((c, idx) => (
-        <span
-          key={(c.date || 'future') + idx}
-          title={c.label}
-          className="w-full aspect-square rounded-[4px] sm:rounded-[5px] transition-all"
-          style={{
-            background: c.date ? palette[Math.min(3, Math.max(0, c.level))] : 'rgba(255,255,255,0.035)',
-            boxShadow: c.level >= 2 ? `0 0 10px ${palette[3]}70` : 'none',
-          }}
-        />
-      ))}
+      {last7.map((c, idx) => {
+        const isToday = idx === last7.length - 1;
+        const done = c.level >= 2 || (isToday && completedToday);
+        const partial = !done && c.level === 1;
+        return (
+          <div key={(c.date || 'day') + idx} title={c.label} className="flex flex-col items-center gap-1.5">
+            <span className={`text-[10px] font-semibold ${isToday ? 'text-white' : 'text-white/45'}`}>
+              {DAY_LETTERS[idx]}
+            </span>
+            <div
+              className={`w-full h-9 rounded-xl flex items-center justify-center transition-all border ${
+                done
+                  ? 'border-white/25'
+                  : isToday
+                    ? 'border-white/30 bg-white/[0.1]'
+                    : 'border-white/[0.08] bg-white/[0.04]'
+              }`}
+              style={
+                done
+                  ? {
+                      background: `linear-gradient(155deg, ${palette[3]}, ${palette[2]})`,
+                      boxShadow: `0 6px 14px -4px ${palette[3]}88`,
+                    }
+                  : partial
+                    ? { background: palette[1] }
+                    : undefined
+              }
+            >
+              {done ? (
+                <Check className="w-3.5 h-3.5 text-[#0e0f12] stroke-[3]" />
+              ) : isToday ? (
+                <span className="w-1.5 h-1.5 rounded-full bg-white/80" />
+              ) : null}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -550,14 +585,18 @@ export function EditorialDashboard({
                         </button>
                       </div>
 
-                      {/* Full-Width 10x7 Consistency Checkup Heatmap Box */}
+                      {/* Sleek 7-Day iOS Checkup Pill Strip */}
                       <button
                         type="button"
                         onClick={() => onSelectHabit(h)}
                         className="w-full block cursor-pointer"
-                        aria-label={`View full heatmap for ${h.name}`}
+                        aria-label={`View full 20-week heatmap for ${h.name}`}
                       >
-                        <MiniHeatmapBox cells={h.recentCells} theme={h.theme} />
+                        <WeekCheckupStrip
+                          cells={h.recentCells}
+                          theme={h.theme}
+                          completedToday={h.completedToday}
+                        />
                       </button>
 
                       {/* Bottom Action Bar */}
