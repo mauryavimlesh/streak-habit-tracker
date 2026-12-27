@@ -12,7 +12,8 @@ import {
   getDoc,
   query, 
   where, 
-  orderBy, 
+  orderBy,
+  limit,
   serverTimestamp,
   Timestamp,
   onSnapshot,
@@ -176,12 +177,17 @@ export function readLocalLogs(): HabitLog[] {
   }
 }
 
+const MAX_LOCAL_LOGS = 500;
+
 export function saveLocalLogs(logs: HabitLog[]): void {
   try {
-    localStorage.setItem(LOCAL_LOGS_KEY, JSON.stringify(logs));
-    updateGuestNamespaceField('habitLogs', logs);
+    const capped = logs.length > MAX_LOCAL_LOGS
+      ? [...logs].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, MAX_LOCAL_LOGS)
+      : logs;
+    localStorage.setItem(LOCAL_LOGS_KEY, JSON.stringify(capped));
+    updateGuestNamespaceField('habitLogs', capped);
   } catch {
-    // Ignore
+    // Ignore localStorage quota overflow — IndexedDB cache still persists logs
   }
 }
 
@@ -766,7 +772,7 @@ export const getHabitLogs = async (userId: string, startDate?: string, endDate?:
     const q = query(
       collection(db, 'habit_logs'),
       where('userId', '==', userId),
-      ...(recent?[where('date','==',day)]:[])
+      ...(recent ? [where('date', '==', day)] : [limit(MAX_LOCAL_LOGS)])
     );
 
     logFirestoreRead('habitService:getHabitLogs', `habit_logs (userId: ${userId})`);
@@ -783,8 +789,8 @@ export const getHabitLogs = async (userId: string, startDate?: string, endDate?:
     logsCacheTimestamp = Date.now();
     saveLocalLogs(merged);
     fullStamp(userId,'Habit logs',day,snapshot.metadata);
-    if(!recent&&!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites){
-      try{if(localStorage.getItem(LOCAL_LOGS_KEY)===JSON.stringify(merged))localStorage.setItem(key,day+'|'+Date.now())}catch{}
+    if (!recent && !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+      try { localStorage.setItem(key, day + '|' + Date.now()); } catch {}
     }
     return merged.filter(l => (!startDate || l.date >= startDate) && (!endDate || l.date <= endDate));
   } catch (error) {
@@ -1011,7 +1017,7 @@ export const subscribeToHabitLogs = (
     return () => {};
   }
 
-  const q = query(collection(db, 'habit_logs'), where('userId', '==', userId));
+  const q = query(collection(db, 'habit_logs'), where('userId', '==', userId), limit(MAX_LOCAL_LOGS));
   return onSnapshot(
     q,
     (snapshot) => {
