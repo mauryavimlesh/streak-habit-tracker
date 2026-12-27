@@ -1,8 +1,8 @@
-import {observeBatch} from '../lib/readBudget';
+import {observeBatch,isQuotaPaused,tripQuotaBreaker} from '../lib/readBudget';
 import React,{useState,useEffect,useRef} from 'react';
 import {createPortal} from 'react-dom';
 import {ArrowLeft,Send,Video,Ellipsis,Plus} from 'lucide-react';
-import {addDoc,collection,deleteDoc,limit,onSnapshot,orderBy,query} from 'firebase/firestore';
+import {addDoc,collection,deleteDoc,getDocs,limit,onSnapshot,orderBy,query} from 'firebase/firestore';
 import {db} from '../lib/firebase';
 import {ref,stamp} from './cloud';
 import {MeetJoin} from './MeetJoin';
@@ -20,7 +20,7 @@ export function Direct({uid,peer,back,profile}:{uid:string;peer:Row;back:()=>voi
     const measure=observeBatch(uid,'Inbox');
     return onSnapshot(query(collection(db,path),orderBy('at','desc'),limit(40)),{includeMetadataChanges:true},snap=>{
     measure(snap);
-    if(!snap.metadata.fromCache||snap.metadata.hasPendingWrites)set(snap.docs.map(d=>({...d.data(),id:d.id})));
+    if(!snap.metadata.fromCache||snap.metadata.hasPendingWrites||!snap.empty)set(snap.docs.map(d=>({...d.data(),id:d.id})));
   },()=>{set([]);warn('Chat unavailable. Check your connection and friendship.')});},[path]);
   return <Thread uid={uid} name={'@'+peer.friendUsername} subtitle="Direct message" back={back} profile={profile}
     rows={messages} error={error} remove={m=>deleteDoc(ref(path+'/'+m.id))}
@@ -92,36 +92,58 @@ export function Thread({infoOpen,draft,uid,name,subtitle,back,profile,rows,send,
   </section>,document.body);
 }
 
-// One visible conversation preview at a time per row. Stop listening off-screen.
+// One-shot TTL-cached conversation preview (zero persistent background listeners per friend).
+const PREVIEW_TTL_MS = 10 * 60 * 1000;
+function readCachedPreview(path: string): { at: number; data: Row | null } | null {
+  try {
+    const raw = localStorage.getItem('streak.dmPreview.' + path);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+function saveCachedPreview(path: string, data: Row | null) {
+  try {
+    localStorage.setItem('streak.dmPreview.' + path, JSON.stringify({ at: Date.now(), data }));
+  } catch {}
+}
+
 export function Preview({uid,peer,label}:{uid:string;peer:string;label:string}){
   const el=useRef<HTMLElement>(null);
-  const [last,set]=useState<Row|null>(null);
   const path=pathFor(uid,peer);
+  const [last,set]=useState<Row|null>(()=>readCachedPreview(path)?.data||null);
   useEffect(()=>{
     const node=el.current;
     if(!node||!('IntersectionObserver' in window))return;
-    let off:(()=>void)|undefined;
-    let visible=false;
-    let delay:ReturnType<typeof setTimeout>;
-    const update=()=>{
-      clearTimeout(delay);
-      if(document.hidden||!visible){
-        delay=setTimeout(()=>{off?.();off=undefined},8000);
+    let cancelled=false;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    const observer=new IntersectionObserver(([entry])=>{
+      if(!entry.isIntersecting||document.hidden||isQuotaPaused())return;
+      const cached=readCachedPreview(path);
+      if(cached && Date.now()-cached.at < PREVIEW_TTL_MS){
+        set(cached.data);
+        observer.disconnect();
         return;
       }
-      if(off)return;
-      delay=setTimeout(()=>{
-      const measure=observeBatch(uid,'Inbox');
-      off=onSnapshot(query(collection(db,path),orderBy('at','desc'),limit(1)),{includeMetadataChanges:true},snap=>{
-        measure(snap);
-        if(!snap.metadata.fromCache){const m=snap.docs[0];set(m?{...m.data(),id:m.id}:null)}
-      },()=>set(null));
-      },600);
-    };
-    const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update()});
+      clearTimeout(timer);
+      timer=setTimeout(async()=>{
+        if(cancelled||isQuotaPaused())return;
+        try{
+          const snap=await getDocs(query(collection(db,path),orderBy('at','desc'),limit(1)));
+          if(cancelled)return;
+          observeBatch(uid,'Inbox')(snap);
+          const m=snap.docs[0];
+          const data=m?{...m.data(),id:m.id}:null;
+          saveCachedPreview(path,data);
+          set(data);
+        }catch(err:any){
+          if(String(err?.code||'').includes('resource-exhausted'))tripQuotaBreaker();
+        }
+        observer.disconnect();
+      },450);
+    });
     observer.observe(node);
-    document.addEventListener('visibilitychange',update);
-    return ()=>{clearTimeout(delay);observer.disconnect();off?.();document.removeEventListener('visibilitychange',update)};
+    return ()=>{cancelled=true;clearTimeout(timer);observer.disconnect()};
   },[path]);
   return <small ref={el}>{last?(last.by===uid?'You · ':'')+(meetCode(String(last.body))?'Google Meet':String(last.body)):label}</small>
 }

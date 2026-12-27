@@ -9,7 +9,8 @@ import {
   getDoc, 
   query, 
   where, 
-  orderBy, 
+  orderBy,
+  limit,
   serverTimestamp,
   onSnapshot,
   setDoc,
@@ -759,7 +760,8 @@ export async function getUserReminders(userId: string, force = false): Promise<R
   try {
     const q = query(
       collection(db, 'reminders'),
-      where('userId', '==', userId)
+      where('userId', '==', userId),
+      limit(100)
     );
     logFirestoreRead('reminderService:getUserReminders', `reminders (userId: ${userId})`);
     const snapshot = await getDocs(q);

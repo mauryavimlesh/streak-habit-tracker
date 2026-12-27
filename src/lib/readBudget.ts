@@ -31,7 +31,29 @@ export function fullStamp(uid:string,source:Source,day:string,meta:Meta){
   if(meta.fromCache||meta.hasPendingWrites)return;
   try{localStorage.setItem('streak.synced.'+source+'.'+uid,day+'|'+Date.now())}catch{}
 }
-export function fresh(uid:string,source:Source,day:string,rows:{userId?:string}[],ttl=300000){
+const QUOTA_BREAKER_KEY = 'streak.quotaPausedUntil';
+
+export function isQuotaPaused(): boolean {
+  try {
+    return Date.now() < Number(localStorage.getItem(QUOTA_BREAKER_KEY) || 0);
+  } catch {
+    return false;
+  }
+}
+
+export function tripQuotaBreaker(durationMs = 15 * 60 * 1000): void {
+  try {
+    localStorage.setItem(QUOTA_BREAKER_KEY, String(Date.now() + durationMs));
+  } catch {}
+}
+
+export function clearQuotaBreaker(): void {
+  try {
+    localStorage.removeItem(QUOTA_BREAKER_KEY);
+  } catch {}
+}
+
+export function fresh(uid:string,source:Source,day:string,rows:{userId?:string}[],ttl=1800000){
   if(!uid||!rows.length||!rows.every(row=>row.userId===uid))return false;
   try{
     const [date,when]=(localStorage.getItem('streak.synced.'+source+'.'+uid)||'').split('|');
@@ -46,10 +68,19 @@ export function invalidate(uid:string,source:Source){
 // Concurrent mounts reuse a pending request only. Never retain results after settlement.
 const pending=new Map<string,Promise<Batch>>();
 export function readOnce<T extends Batch>(uid:string,source:Source,scope:string,fetch:()=>Promise<T>):Promise<T>{
+  if(isQuotaPaused()){
+    return Promise.reject(Object.assign(new Error('Cloud quota cooldown active'),{code:'resource-exhausted'}));
+  }
   const id=JSON.stringify([uid,source,scope]);
   const active=pending.get(id);
   if(active)return active as Promise<T>;
-  const work=fetch().then(result=>{observeBatch(uid,source)(result);return result}).finally(()=>pending.delete(id));
+  const work=fetch()
+    .then(result=>{clearQuotaBreaker();observeBatch(uid,source)(result);return result})
+    .catch(err=>{
+      if(String(err?.code||'').includes('resource-exhausted'))tripQuotaBreaker();
+      throw err;
+    })
+    .finally(()=>pending.delete(id));
   pending.set(id,work);
   return work;
 }
