@@ -13,14 +13,12 @@ export default function MainLayout(){
   useLayoutEffect(()=>{if(viewport.current)viewport.current.scrollTop=0},[pathname,search]);
   const classic=pathname==='/calendar'||pathname==='/more'||params.get('view')==='dashboard';
   const editorialHome = pathname === '/' && !params.has('habit') && !params.has('view');
-  return <div className={'flex flex-col h-[100dvh] text-text-primary overflow-hidden relative '+(classic?'bg-background':'bg-[#101012]')}>
-    <main ref={viewport} className={'flex-1 overflow-y-auto w-full overscroll-y-contain pt-[env(safe-area-inset-top,0px)] app-main-content ' + (editorialHome ? 'ed-main-desktop-flush' : '')}>
+  return <div className={'flex flex-col h-[100dvh] text-text-primary overflow-hidden relative '+(classic?'bg-background':'bg-[#0c0c0e]')}>
+    <main ref={viewport} className={'flex-1 overflow-y-auto w-full overscroll-y-contain pt-[env(safe-area-inset-top,0px)] ' + (editorialHome ? 'ed-main-flush' : 'app-main-content')}>
       <Suspense fallback={<RouteSkeleton/>}><Outlet/></Suspense>
     </main>
-    {!params.has('habit') && (
-      <div className={editorialHome ? 'lg:hidden' : ''}>
-        <StreakDock activeTab={active} onSelectTab={key=>go(routes[key])}/>
-      </div>
+    {!params.has('habit') && !editorialHome && (
+      <StreakDock activeTab={active} onSelectTab={key=>go(routes[key])}/>
     )}
   </div>
 }
