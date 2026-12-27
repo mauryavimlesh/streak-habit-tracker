@@ -10,7 +10,7 @@ import { ArrowUpRight, Headphones, Square, Play, Plus, Share2, Youtube } from 'l
 import { codeValid, duration, displayTime, MIN, videoId } from './core';
 import { Identity, createRoom, finish, join, person, roomRef, stamp, start, pausePath, togglePause } from './cloud';
 import { Drawer, Share, Row, Run, useRecord, useRows, useTime, Avatar } from './ui';
-import { readLocalHabits, logHabit } from '../lib/habitService';
+import { readLocalHabits, getUserHabits, logHabit } from '../lib/habitService';
 import { getTodayDateKey } from '../lib/dateUtils';
 import { onHabitCompleted } from '../lib/eventDispatcher';
 
@@ -341,17 +341,21 @@ export function Session({ deviceOwner='guest', id = '', me, clock, run, fail, fr
       document.removeEventListener('visibilitychange', beat);
     };
   }, [id, me.uid, !!member, room?.closed, people.length > 1]);
-  const [autoLoggedHabit, setAutoLoggedHabit] = useState<string | null>(null);
+  const [autoLoggedHabit, setAutoLoggedHabit] = useState<{ name: string; xpAwarded: number } | null>(null);
 
   const tryAutoLogFocusHabit = async (sessionSubject: string) => {
     try {
-      const habits = readLocalHabits().filter((h) => !h.archived && h.id);
+      let allHabits = readLocalHabits();
+      if (allHabits.length === 0 && !guest && me.uid) {
+        allHabits = await getUserHabits(me.uid);
+      }
+      const habits = allHabits.filter((h) => !h.archived && h.id);
       if (habits.length === 0) return;
       const needle = (sessionSubject || '').trim().toLowerCase();
       const keywords = ['study', 'focus', 'deep work', 'read', 'revision', 'physics', 'coding'];
       const match =
         (needle && habits.find((h) => h.name.toLowerCase().includes(needle) || needle.includes(h.name.toLowerCase()))) ||
-        habits.find((h) => keywords.some((kw) => h.name.toLowerCase().includes(kw)));
+        (!id ? habits.find((h) => keywords.some((kw) => h.name.toLowerCase().includes(kw))) : undefined);
       if (!match || !match.id) return;
 
       const todayStr = getTodayDateKey();
@@ -367,13 +371,14 @@ export function Session({ deviceOwner='guest', id = '', me, clock, run, fail, fr
         targetUnit: match.targetUnit,
         note: `Auto-logged from Focus session${sessionSubject ? `: ${sessionSubject}` : ''}`,
       });
-      await onHabitCompleted({
+      const xpResult = await onHabitCompleted({
         userId: me.uid || 'local',
         habitId: match.id,
         habitName: match.name,
         category: match.category,
       });
-      setAutoLoggedHabit(match.name);
+      const xpAwarded = xpResult?.awarded ? xpResult.xpAwarded : 0;
+      setAutoLoggedHabit({ name: match.name, xpAwarded });
     } catch (err) {
       console.warn('Auto habit log from focus skipped:', err);
     }
@@ -404,7 +409,8 @@ export function Session({ deviceOwner='guest', id = '', me, clock, run, fail, fr
       const n = await finish(me, startAt, end);
       result(n);
       if (n >= 1) {
-        void tryAutoLogFocusHabit(task.trim());
+        const sessionSubject = id ? String(room?.title || clock?.subject || '') : String(clock?.subject || task.trim());
+        void tryAutoLogFocusHabit(sessionSubject);
       }
     });
   useEffect(() => {
@@ -558,7 +564,8 @@ export function Session({ deviceOwner='guest', id = '', me, clock, run, fail, fr
             </div>
             {autoLoggedHabit && (
               <p className="text-xs font-semibold text-amber-300">
-                Auto-checked habit: {autoLoggedHabit} (+10 XP)
+                Auto-checked habit: {autoLoggedHabit.name}
+                {autoLoggedHabit.xpAwarded > 0 ? ` (+${autoLoggedHabit.xpAwarded} XP)` : ''}
               </p>
             )}
           </div>

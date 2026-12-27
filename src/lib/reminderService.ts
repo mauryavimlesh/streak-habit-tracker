@@ -503,7 +503,10 @@ export function deduplicateReminders(reminders: ReminderItem[]): ReminderItem[] 
     if (idKey && seenIds.has(idKey)) continue;
 
     const normalizedTitle = (r.title || '').trim().toLowerCase();
-    const contentKey = `${normalizedTitle}|${(r.time || '').trim().toLowerCase()}|${(r.repeat || '').trim().toLowerCase()}`;
+    const normalizedDays = Array.isArray(r.days)
+      ? [...r.days].map((d) => String(d).trim().toLowerCase()).sort().join(',')
+      : '';
+    const contentKey = `${normalizedTitle}|${(r.time || '').trim().toLowerCase()}|${(r.repeat || '').trim().toLowerCase()}|${normalizedDays}`;
     const isDefaultReminder = defaultTitles.has(normalizedTitle) || (r.id && r.id.startsWith('rem-default-'));
     if (isDefaultReminder && seenDefaultKeys.has(contentKey)) continue;
 

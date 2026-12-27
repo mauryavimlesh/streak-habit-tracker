@@ -83,8 +83,8 @@ export function ShareModal({ isOpen, onClose, children, fileName = 'streak-share
           try {
             await navigator.share({
               files: [file],
-              title: 'STREAK',
-              text: 'Check out my progress on STREAK! 🔥\nstreakloop.vercel.app',
+              title: 'STREAKLOOP',
+              text: 'Check out my progress on STREAKLOOP! 🔥\nstreakloop.vercel.app',
             });
           } catch (e) {
             // User likely cancelled
@@ -107,7 +107,7 @@ export function ShareModal({ isOpen, onClose, children, fileName = 'streak-share
     setShowFallback(false);
   };
 
-  const shareText = encodeURIComponent('Check out my progress on STREAK! 🔥 \nstreakloop.vercel.app');
+  const shareText = encodeURIComponent('Check out my progress on STREAKLOOP! 🔥 \nstreakloop.vercel.app');
 
   if (!isOpen) return null;
 
@@ -145,7 +145,8 @@ export function ShareModal({ isOpen, onClose, children, fileName = 'streak-share
 
           <button 
             onClick={onClose}
-            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition-colors z-20"
+            aria-label="Close share modal"
+            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition-colors z-20 cursor-pointer"
           >
             <X className="w-4 h-4 text-white" />
           </button>
