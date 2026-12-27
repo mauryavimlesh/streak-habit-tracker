@@ -1,0 +1,57 @@
+/* Connect 2.0 — Social-first dark copper/amber glass shell */
+.connect2-page {
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse 65% 40% at 15% 0%, rgba(196, 114, 58, 0.14), transparent 65%),
+    radial-gradient(ellipse 50% 35% at 90% 10%, rgba(245, 158, 11, 0.08), transparent 65%),
+    #08080a;
+  color: #f8f6f3;
+  padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+}
+
+.connect2-card {
+  background: linear-gradient(155deg, rgba(28, 28, 32, 0.92), rgba(16, 16, 20, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(14px);
+}
+
+.connect2-card-glow {
+  background:
+    radial-gradient(ellipse at top right, rgba(237, 153, 94, 0.18), transparent 65%),
+    linear-gradient(160deg, rgba(38, 24, 16, 0.94), rgba(16, 16, 20, 0.96));
+  border: 1px solid rgba(245, 178, 128, 0.24);
+}
+
+.connect2-ring-live {
+  background: conic-gradient(from 180deg, #22c55e, #a3e635, #22c55e);
+  padding: 2.5px;
+}
+
+.connect2-ring-focus {
+  background: conic-gradient(from 180deg, #f59e0b, #ed8a4e, #f59e0b);
+  padding: 2.5px;
+}
+
+.connect2-ring-idle {
+  background: rgba(255, 255, 255, 0.14);
+  padding: 2px;
+}
+
+/* Override narrow legacy .study padding when embedded inside Connect 2.0 */
+.connect2-embed.study {
+  max-width: 100%;
+  min-height: auto;
+  padding: 0;
+  background: transparent;
+}
+.connect2-embed .library {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.connect2-embed .panel {
+  background: linear-gradient(155deg, rgba(28, 28, 32, 0.92), rgba(16, 16, 20, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 20px;
+}
