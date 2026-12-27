@@ -497,6 +497,15 @@ nav[data-pwa-bottom-nav] {
   padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
 }
 
+/* Hide scrollbars cleanly on horizontal chip bars and modals */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 
 /* Keep text consistent across native Android controls and portal dialogs. */
 body, button, input, textarea, select {

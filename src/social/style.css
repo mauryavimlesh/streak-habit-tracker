@@ -77,6 +77,12 @@
   font-size: 16px;
   background: #180e09;
 }
+.study .line select:not(:where(.sp-shell *)) {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
 .study label:not(:where(.sp-shell *)) input {
   margin-top: 6px;
 }

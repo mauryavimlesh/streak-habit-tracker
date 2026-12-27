@@ -462,7 +462,7 @@ export default function Calendar() {
 
       {/* Floating Bottom Action Button with Luminous Green Aura (Matching Reference) */}
       <div
-        className="fixed bottom-[88px] right-5 sm:right-[max(1.25rem,calc(50%-200px))] z-40 action-button-container floating-action-button"
+        className="fixed bottom-[104px] right-5 sm:right-[max(1.25rem,calc(50%-200px))] z-40 action-button-container floating-action-button"
         data-action-button
       >
         <motion.button

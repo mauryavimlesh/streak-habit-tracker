@@ -416,7 +416,7 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-[#07090e] text-white flex flex-col justify-center relative overflow-hidden">
-      <SEO title="Authentication — STREAK" noindex={true} />
+      <SEO title="Authentication — STREAKLOOP" noindex={true} />
 
       {/* Main Grid: Desktop Split-Screen, Mobile Single Column */}
       <div className="w-full min-h-screen grid grid-cols-1 lg:grid-cols-12 relative z-10">
@@ -602,7 +602,7 @@ export default function Login() {
                 {/* Switch to Signup */}
                 <div className="pt-2 text-center text-xs text-[#8c94a8] border-t border-white/5 space-y-3">
                   <p>
-                    New to STREAK?{' '}
+                    New to STREAKLOOP?{' '}
                     <button
                       type="button"
                       onClick={() => {

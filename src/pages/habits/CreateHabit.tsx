@@ -561,7 +561,7 @@ export default function CreateHabit() {
                       const val = e.target.value === '' ? '' : parseInt(e.target.value, 10);
                       setMinimumTarget(val);
                     }}
-                    placeholder={`Defaults to full target (${targetValue} ${targetUnit || 'units'})`}
+                    placeholder={`Defaults to full target (${targetValue} ${targetUnit || (targetValue === 1 ? 'unit' : 'units')})`}
                     className="w-full bg-surface-card border border-[#1f232c] rounded-2xl px-4 py-3 text-sm text-white outline-none focus:border-accent-primary/50"
                   />
                   <p className="text-[11px] text-[#7d8495] mt-1.5 ml-1 leading-relaxed">

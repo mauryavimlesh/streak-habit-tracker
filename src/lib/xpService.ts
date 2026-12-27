@@ -216,8 +216,11 @@ export async function awardXP(params: AwardXPParams): Promise<AwardXPResult> {
   const eventId = buildXPEventId(params.sourceType, params.sourceId, dateStr);
   const localEvents = getStoredXPEvents();
 
-  // 1. Idempotency Check: Prevent duplicate completion awards
-  const existingEvent = localEvents.find((e) => e.id === eventId);
+  // 1. Idempotency Check: Prevent duplicate completion awards per user/day
+  const targetUserId = params.userId || 'local';
+  const existingEvent = localEvents.find(
+    (e) => e.id === eventId && (e.userId || 'local') === targetUserId
+  );
   const currentLifetimeXP = getStoredLifetimeXP();
 
   if (existingEvent) {
@@ -288,6 +291,9 @@ export async function awardXP(params: AwardXPParams): Promise<AwardXPResult> {
 
   const newLifetimeXP = currentLifetimeXP + finalXP;
   saveStoredLifetimeXP(newLifetimeXP);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('streak_xp_updated', { detail: { lifetimeXP: newLifetimeXP } }));
+  }
 
   // 5. Cloud Sync if authenticated
   if (isCloudSyncableUser(params.userId)) {
@@ -306,7 +312,9 @@ export async function awardXP(params: AwardXPParams): Promise<AwardXPResult> {
         if (!profile) throw new Error('Complete your profile to sync XP.');
         const total = (profile.lifetimeXP || 0) + finalXP;
         tx.set(eventRef, { ...newEvent, createdAt: serverTimestamp() });
-        if (shared && shared.handle === profile.userNameNormalized) tx.update(score,{xp:total});
+        const profileHandle = (profile.userNameNormalized || profile.userName || '').trim().toLowerCase();
+        const sharedHandle = (shared?.handle || '').trim().toLowerCase();
+        if (shared && (!profileHandle || sharedHandle === profileHandle)) tx.update(score, { xp: total });
         tx.update(userRef, { lifetimeXP: total, level: calculateLevel(total).level, updatedAt: serverTimestamp() });
       });
       try {

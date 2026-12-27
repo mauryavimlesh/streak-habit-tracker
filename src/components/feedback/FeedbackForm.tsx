@@ -134,7 +134,7 @@ export const FeedbackForm: React.FC<FeedbackFormProps> = ({
           <div>
             <h3 className="text-sm font-bold text-white tracking-tight flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-accent-primary" />
-              <span>Help us improve STREAK</span>
+              <span>Help us improve STREAKLOOP</span>
             </h3>
             <p className="text-xs text-[#7d8495] mt-0.5">
               Share bug reports, feature ideas, or thoughts directly with the creator
@@ -194,7 +194,7 @@ export const FeedbackForm: React.FC<FeedbackFormProps> = ({
             <label className="block text-[11px] font-semibold text-[#7d8495] uppercase tracking-wider mb-1.5">
               Feedback Category
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 p-1 rounded-2xl bg-black/40 border border-white/5 text-[11px]">
+            <div className="flex flex-wrap gap-1.5 p-1 rounded-2xl bg-black/40 border border-white/5 text-[11px]">
               {FEEDBACK_TYPES.map((type) => (
                 <button
                   key={type.id}
@@ -204,7 +204,7 @@ export const FeedbackForm: React.FC<FeedbackFormProps> = ({
                     setCategory(type.id);
                   }}
                   className={cn(
-                    'py-2 px-2 rounded-xl font-medium transition-all cursor-pointer text-center truncate',
+                    'flex-1 min-w-fit py-2 px-3 rounded-xl font-medium transition-all cursor-pointer text-center whitespace-nowrap',
                     category === type.id
                       ? 'bg-white/15 text-white font-semibold shadow-sm border border-white/10'
                       : 'text-[#7d8495] hover:text-white'
