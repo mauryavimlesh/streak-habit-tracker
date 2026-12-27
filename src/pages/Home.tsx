@@ -579,13 +579,16 @@ export default function Home() {
     if (await handleProgressUpdate(habit, { exact: nextVal }) === false) return;
 
     if (nextVal >= minimum) {
-      onHabitCompleted({
+      const xpResult = await onHabitCompleted({
         userId: user?.uid || 'local',
         habitId: habit.id!,
         habitName: habit.name,
         category: habit.category,
         isShared: (habit as any).isShared || (habit as any).visibility === 'shared',
       });
+      if (xpResult?.newLifetimeXP !== undefined) {
+        setLifetimeXP(xpResult.newLifetimeXP);
+      }
     }
   };
 
@@ -759,8 +762,12 @@ export default function Home() {
       adjust={async (habit,delta) => {
         const next = Math.max(0,(localProgress[habit.id!] || 0) + delta);
         const min = habit.minimumTarget ?? habit.targetValue ?? 1;
-        if (await handleProgressUpdate(habit,{exact:next}) !== false && !isHabitCompleted(habit) && next >= min)
-          onHabitCompleted({userId:user?.uid || 'local',habitId:habit.id!,habitName:habit.name,category:habit.category});
+        if (await handleProgressUpdate(habit,{exact:next}) !== false && !isHabitCompleted(habit) && next >= min) {
+          const xpResult = await onHabitCompleted({userId:user?.uid || 'local',habitId:habit.id!,habitName:habit.name,category:habit.category});
+          if (xpResult?.newLifetimeXP !== undefined) {
+            setLifetimeXP(xpResult.newLifetimeXP);
+          }
+        }
       }}/>;
   }
 

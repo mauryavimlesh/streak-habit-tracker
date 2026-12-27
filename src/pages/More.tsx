@@ -306,7 +306,7 @@ export default function More() {
 
       {isGuest && (
         <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-accent-primary/10 via-white/[0.04] to-cyan-400/5 p-5 shadow-xl backdrop-blur-xl">
-          <h2 className="font-bold text-white tracking-tight">Make STREAK yours</h2>
+          <h2 className="font-bold text-white tracking-tight">Make STREAKLOOP yours</h2>
           <p className="mt-1.5 text-xs leading-5 text-slate-300">Choose a unique @username, add friends and keep your progress synced across devices.</p>
           <button onClick={() => navigate('/login?tab=signup')} className="mt-4 w-full rounded-2xl bg-accent-primary py-3 text-sm font-bold text-black active:scale-[0.98]">Create account</button>
         </section>

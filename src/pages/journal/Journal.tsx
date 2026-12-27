@@ -68,6 +68,19 @@ export default function Journal() {
   const [attachedImages, setAttachedImages] = useState<string[]>([]);
   const [viewingGallery, setViewingGallery] = useState<{ images: string[]; index: number } | null>(null);
   const [deletingEntry, setDeletingEntry] = useState<JournalEntry | null>(null);
+
+  // Close reflection modal on Escape key
+  useEffect(() => {
+    if (!isNewOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsNewOpen(false);
+        setAttachedImages([]);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isNewOpen]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [aiInsight, setAiInsight] = useState<string | null>(null);
   const [isAiLoading, setIsAiLoading] = useState(false);
@@ -364,17 +377,18 @@ export default function Journal() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="relative w-full max-w-md bg-surface-card border border-white/10 rounded-3xl p-5 z-10 space-y-4 max-h-[90vh] overflow-y-auto"
+              className="relative w-full max-w-md bg-surface-card border border-white/10 rounded-3xl p-5 z-10 space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar"
             >
               <div className="flex items-center justify-between pb-2 border-b border-white/10">
                 <h3 className="text-base font-bold text-white">Daily Reflection</h3>
                 <button
                   type="button"
+                  aria-label="Close reflection modal"
                   onClick={() => {
                     setIsNewOpen(false);
                     setAttachedImages([]);
                   }}
-                  className="text-[#7d8495] hover:text-white"
+                  className="text-[#7d8495] hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>

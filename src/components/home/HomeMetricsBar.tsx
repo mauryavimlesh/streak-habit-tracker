@@ -116,11 +116,11 @@ export default function HomeMetricsBar({
           onClick={() => handleMetricClick('momentum')}
           className="p-3 rounded-2xl bg-surface-card border border-[#1e2330] hover:border-accent-primary/40 hover:bg-[#161b26] transition-all text-left flex flex-col justify-between relative group cursor-pointer active:scale-[0.98]"
         >
-          <div className="flex items-center justify-between w-full mb-1">
-            <span className="text-[10px] font-bold text-[#8c94a8] tracking-wider uppercase">
+          <div className="flex items-center justify-between gap-1 w-full mb-1 min-w-0">
+            <span className="text-[9px] font-bold text-[#8c94a8] tracking-wide uppercase truncate min-w-0">
               MOMENTUM
             </span>
-            <Sparkles className="w-3.5 h-3.5 text-accent-primary group-hover:scale-110 transition-transform" />
+            <Sparkles className="w-3.5 h-3.5 text-accent-primary shrink-0 group-hover:scale-110 transition-transform" />
           </div>
           <div>
             <div className="text-lg font-black text-white leading-none">
