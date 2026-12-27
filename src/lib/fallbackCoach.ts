@@ -1,12 +1,24 @@
 export interface FallbackCoachContext {
   userName?: string;
-  habits?: Array<{
-    id?: string;
-    title?: string;
-    category?: string;
-    streak?: number;
-    frequency?: string;
-  }>;
+  habits?:
+    | Array<{
+        id?: string;
+        title?: string;
+        name?: string;
+        category?: string;
+        streak?: number;
+        frequency?: string;
+      }>
+    | {
+        habitList?: Array<{
+          id?: string;
+          title?: string;
+          name?: string;
+          category?: string;
+          currentStreak?: number;
+        }>;
+        currentOverallStreak?: number;
+      };
   activeHabitCount?: number;
   totalStreaks?: number;
 }
@@ -20,13 +32,21 @@ export function generateFallbackCoaching(
   context?: FallbackCoachContext | null
 ): string {
   const query = (prompt || '').toLowerCase().trim();
-  const userName = context?.userName ? context.userName.split(' ')[0] : 'friend';
-  const habits = context?.habits || [];
-  const habitNames = habits.map(h => h.title).filter(Boolean);
+  const userName = context?.userName ? context.userName.replace(/^Guest\s+/i, '').split(' ')[0] : 'friend';
+  const rawHabits = context?.habits;
+  const habits = Array.isArray(rawHabits)
+    ? rawHabits
+    : Array.isArray(rawHabits?.habitList)
+      ? rawHabits.habitList
+      : [];
+  const habitNames = habits.map((h) => h?.title || h?.name).filter(Boolean);
   const habitListStr = habitNames.length > 0 
     ? `your current habits (${habitNames.slice(0, 3).join(', ')}${habitNames.length > 3 ? '...' : ''})`
     : 'your habits';
-  const streakCount = context?.totalStreaks || 0;
+  const streakCount =
+    context?.totalStreaks ??
+    (!Array.isArray(rawHabits) ? rawHabits?.currentOverallStreak : undefined) ??
+    0;
 
   // 1. Consistency / Building Habits
   if (query.includes('consisten') || query.includes('stick') || query.includes('routine') || query.includes('daily')) {

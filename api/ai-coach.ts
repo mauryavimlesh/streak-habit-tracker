@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { GoogleGenAI } from '@google/genai';
-import { generateFallbackCoaching } from './fallback-coach';
+import { generateFallbackCoaching } from './fallback-coach.js';
 
 export const maxDuration = 30;
 

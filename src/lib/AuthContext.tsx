@@ -326,7 +326,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
 
     if (isAuthenticated && user) {
-      const resolvedDisplayName = profile?.displayName || profile?.name || user.displayName || 'Explorer';
+      const rawName = profile?.displayName || profile?.name || user.displayName || 'Explorer';
+      const resolvedDisplayName = rawName.replace(/^Guest\s+/i, '').trim() || 'Explorer';
       const resolvedUsername = profile?.userName || '';
       const isCompleted = Boolean(profile?.onboardingCompleted ?? profile?.hasCompletedOnboarding ?? false);
 

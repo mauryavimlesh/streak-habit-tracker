@@ -493,13 +493,22 @@ const REMINDERS_INITIALIZED_KEY = 'streak_reminders_initialized';
 
 export function deduplicateReminders(reminders: ReminderItem[]): ReminderItem[] {
   const seenIds = new Set<string>();
+  const seenDefaultKeys = new Set<string>();
+  const defaultTitles = new Set(DEFAULT_REMINDERS.map((d) => (d.title || '').trim().toLowerCase()));
   const result: ReminderItem[] = [];
 
   for (const r of reminders) {
     if (!r) continue;
-    const stableId = r.id || `${(r.title || '').trim().toLowerCase()}_${r.time}`;
-    if (seenIds.has(stableId)) continue;
-    seenIds.add(stableId);
+    const idKey = r.id || '';
+    if (idKey && seenIds.has(idKey)) continue;
+
+    const normalizedTitle = (r.title || '').trim().toLowerCase();
+    const contentKey = `${normalizedTitle}|${(r.time || '').trim().toLowerCase()}|${(r.repeat || '').trim().toLowerCase()}`;
+    const isDefaultReminder = defaultTitles.has(normalizedTitle) || (r.id && r.id.startsWith('rem-default-'));
+    if (isDefaultReminder && seenDefaultKeys.has(contentKey)) continue;
+
+    if (idKey) seenIds.add(idKey);
+    if (isDefaultReminder) seenDefaultKeys.add(contentKey);
     result.push(r);
   }
 

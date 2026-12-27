@@ -134,7 +134,7 @@ function AccountBoundary({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function ProtectedRoute({ children, member = false }: { children: React.ReactNode; member?: boolean }) {
+function ProtectedRoute({ children, member = false, allowIndex = false }: { children: React.ReactNode; member?: boolean; allowIndex?: boolean }) {
   const { user, profile, onboardingCompleted, loading, isAuthenticated, authState } = useAuth();
   const { pathname, search } = useLocation();
   if (loading) return <RouteSkeleton />;
@@ -145,9 +145,11 @@ function ProtectedRoute({ children, member = false }: { children: React.ReactNod
   }
   if (!onboardingCompleted) return <Navigate to={'/onboarding' + query} replace />;
 
+  const shouldNoindex = !allowIndex || pathname !== '/';
+
   return (
     <>
-      <SEO noindex={true} />
+      {shouldNoindex && <SEO noindex={true} />}
       {children}
     </>
   );
@@ -189,7 +191,7 @@ function HomeRoute() {
   }
 
   return (
-    <ProtectedRoute>
+    <ProtectedRoute allowIndex={true}>
       <MainLayout />
     </ProtectedRoute>
   );
@@ -331,6 +333,10 @@ function AnimatedAppRoutes() {
                 </ProtectedRoute>
               }
             />
+
+            {/* Direct Leaderboard Route */}
+            <Route path="/leaderboard" element={<Navigate to="/social?tab=rankings" replace />} />
+            <Route path="/profile" element={<Navigate to="/more" replace />} />
 
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />

@@ -43,7 +43,8 @@ export default function More() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Identity: Display Name vs unique @username
-  const displayName = profile?.displayName || profile?.name || 'Explorer';
+  const rawDisplayName = profile?.displayName || profile?.name || 'Explorer';
+  const displayName = !isGuest ? (rawDisplayName.replace(/^Guest\s+/i, '').trim() || 'Explorer') : rawDisplayName;
   const username = (profile?.userName || '').replace(/\s+/g, '_').toLowerCase();
 
   // Social counts

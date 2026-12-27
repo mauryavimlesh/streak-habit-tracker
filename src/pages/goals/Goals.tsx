@@ -349,6 +349,7 @@ export default function Goals() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate('/more')}
+            aria-label="Go back"
             className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />

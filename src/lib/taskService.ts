@@ -1,5 +1,5 @@
 import {fresh,fullStamp,readOnce,observeBatch} from './readBudget';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 import {
   collection,
   doc,
@@ -235,6 +235,12 @@ export function readLocalTasks(): TaskItem[] {
     // If user has already initialized before, do NOT re-seed on every empty read
     const isInitialized = localStorage.getItem(TASKS_INITIALIZED_KEY);
     if (isInitialized) {
+      return [];
+    }
+
+    // Never seed demo tasks (e.g. "Apply to YC") into authenticated accounts
+    if (auth.currentUser && !auth.currentUser.isAnonymous) {
+      localStorage.setItem(TASKS_INITIALIZED_KEY, 'true');
       return [];
     }
 

@@ -376,16 +376,31 @@ export default function AICoach() {
     <div className="flex flex-col h-[100dvh] min-h-[100dvh] bg-background text-white max-w-lg mx-auto">
       {/* Header */}
       <header className="flex items-center justify-between px-5 py-4 border-b border-[#1f232c] bg-background/95 backdrop-blur-md sticky top-0 z-10">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/more'))}
+            aria-label="Go back"
+            className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div>
+            <h1 className="text-base font-bold text-white tracking-tight">AI Habit Coach</h1>
+            <p className="text-[10px] text-[#7d8495] uppercase tracking-widest font-semibold">STREAKLOOP</p>
+          </div>
+        </div>
         
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowDebug(!showDebug)}
-            title="Toggle Debug Console"
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-surface-card border border-[#1f232c] hover:bg-white/10 text-[#7d8495] hover:text-amber-400 transition-colors cursor-pointer"
-            aria-label="Toggle Debug"
-          >
-            <Bug className="w-4 h-4" />
-          </button>
+          {import.meta.env.DEV && (
+            <button
+              onClick={() => setShowDebug(!showDebug)}
+              title="Toggle Debug Console"
+              className="w-10 h-10 flex items-center justify-center rounded-full bg-surface-card border border-[#1f232c] hover:bg-white/10 text-[#7d8495] hover:text-amber-400 transition-colors cursor-pointer"
+              aria-label="Toggle Debug"
+            >
+              <Bug className="w-4 h-4" />
+            </button>
+          )}
           <button
             id="ai-coach-clear-btn"
             onClick={handleClearChat}
@@ -400,8 +415,8 @@ export default function AICoach() {
       </header>
 
       
-      {/* Debug Console */}
-      {showDebug && (
+      {/* Debug Console (development only) */}
+      {import.meta.env.DEV && showDebug && (
         <div className="bg-black border-b border-[#1f232c] p-4 text-xs font-mono text-green-400 max-h-48 overflow-y-auto">
           <div className="flex items-center justify-between mb-2">
             <span className="font-bold">Diagnostic Console</span>

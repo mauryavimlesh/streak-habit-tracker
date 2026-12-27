@@ -311,7 +311,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     <Plus className="w-4 h-4 stroke-[3]" />
                   </div>
                   <span className="text-[11px] font-semibold text-white/90 text-center leading-tight">
-                    {compact || images.length > 0 ? label : `Upload or drop ${label.toLowerCase()}`}
+                    {compact || images.length > 0 ? label : `Upload or drop ${label.toLowerCase().replace(/^add\s+/, '')}`}
                   </span>
                   {!compact && images.length === 0 && (
                     <span className="text-[10px] text-[#7d8495] text-center">

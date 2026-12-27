@@ -76,8 +76,13 @@ export function deduplicateJournal(entries: JournalEntry[]): JournalEntry[] {
 
   for (const entry of entries) {
     if (!entry || !entry.text) continue;
-    const contentKey = entry.id || JSON.stringify([entry.date,entry.time,entry.title,entry.text]);
     if (entry.id && seenIds.has(entry.id)) continue;
+    const contentKey = JSON.stringify([
+      (entry.date || '').trim(),
+      (entry.time || '').trim(),
+      (entry.title || '').trim(),
+      (entry.text || '').trim(),
+    ]);
     if (seenContent.has(contentKey)) continue;
 
     if (entry.id) seenIds.add(entry.id);
