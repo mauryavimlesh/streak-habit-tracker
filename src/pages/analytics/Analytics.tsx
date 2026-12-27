@@ -398,7 +398,10 @@ export default function Analytics() {
 
   // Habits Analysis
   const activeHabits = habits.filter((h) => !h.archived);
-  const completedHabitLogsCount = filteredLogs.filter((l) => l.status === 'completed').length;
+  const activeHabitIdSet = useMemo(() => new Set(activeHabits.map((h) => h.id)), [activeHabits]);
+  const completedHabitLogsCount = filteredLogs.filter(
+    (l) => l.status === 'completed' && activeHabitIdSet.has(l.habitId)
+  ).length;
 
   // Goals Analysis
   const activeGoals = goals.filter((g) => g.status === 'in_progress');
@@ -444,7 +447,8 @@ export default function Analytics() {
       <header className="px-5 py-4 flex items-center justify-between border-b border-white/5 sticky top-0 bg-background/95 backdrop-blur-md z-10">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => navigate('/more')}
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/more'))}
+            aria-label="Go back"
             className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />

@@ -472,9 +472,9 @@ nav[data-pwa-bottom-nav] {
   padding-top: 4px;
 }
 
-/* 2. Main scroll viewport adjustment to match the bottom navigation bar */
+/* 2. Main scroll viewport adjustment to match the floating bottom navigation bar */
 .app-main-content {
-  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -482,7 +482,7 @@ nav[data-pwa-bottom-nav] {
 .floating-action-button,
 .action-button-container,
 [data-action-button] {
-  bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 /* 4. Sticky and Fixed Bottom Action Buttons & Bottom Sheets */

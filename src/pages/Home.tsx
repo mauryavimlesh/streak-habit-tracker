@@ -100,9 +100,10 @@ export default function Home() {
 
   // Prefer user's real or guest name
   const rawDisplayName = profile?.displayName || profile?.name || (isGuest ? 'Guest Mindful Spark' : 'User');
-  const userName = rawDisplayName.startsWith('Guest ') 
-    ? rawDisplayName.replace('Guest ', '') 
-    : rawDisplayName.split(' ')[0];
+  const cleanedName = !isGuest ? (rawDisplayName.replace(/^Guest\s+/i, '').trim() || 'User') : rawDisplayName;
+  const userName = cleanedName.startsWith('Guest ')
+    ? cleanedName.replace(/^Guest\s+/i, '')
+    : cleanedName.split(' ')[0];
   const userHandle = profile?.userName || '';
   const userInitial = userName.charAt(0).toUpperCase();
 

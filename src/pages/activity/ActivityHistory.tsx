@@ -55,7 +55,7 @@ export default function ActivityHistory() {
   return (
     <div className="min-h-screen bg-background text-white flex flex-col">
       <header className="px-5 py-4 flex items-center justify-between border-b border-white/5 sticky top-0 bg-background/95 backdrop-blur-md z-10">
-        <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-full hover:bg-white/5">
+        <button onClick={() => navigate(-1)} aria-label="Go back" className="p-2 -ml-2 rounded-full hover:bg-white/5">
           <ChevronLeft className="w-6 h-6" />
         </button>
         <span className="font-semibold text-[15px]">Focus / Timer</span>
