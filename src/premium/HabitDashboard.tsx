@@ -2,12 +2,10 @@ import React, {useMemo, useState} from 'react';
 import {useNavigate, useSearchParams} from 'react-router';
 import {CalendarDays, CircleUserRound, LayoutDashboard, Minus, Plus} from 'lucide-react';
 import {calculateHabitStreakStats} from '../lib/habitEngine';
-import {getStoredLifetimeXP} from '../lib/xpService';
-import {useAuth} from '../lib/AuthContext';
 import {addDays,parseDateKey} from '../lib/dateUtils';
 import type {Habit,HabitLog} from '../lib/habitService';
 import {dailyEntries,historyGrid,strength} from './history';
-import {EditorialDashboard} from './EditorialDashboard';
+import {StreakHabitsView} from './StreakHabitsView';
 import {StreakHabitDetailView} from './StreakHabitDetailView';
 import type {HabitAccentTheme, HabitIconKey,HeatmapCell} from './types';
 
@@ -20,13 +18,11 @@ interface Props {
 }
 export function HabitDashboard({habits,logs,today,streak,progress,toggle,adjust,message}:Props){
   const nav=useNavigate();
-  const {profile,isGuest}=useAuth();
   const [params]=useSearchParams();
   const [page,setPage]=useState(0);
   const [hint,setHint]=useState('');
   const [busy,setBusy]=useState('');
   const mini=useMemo(()=>historyGrid(today,10),[today]);
-  const weekDates=useMemo(()=>historyGrid(today,1),[today]);
   const byHabit=useMemo(()=>{
     const groups=new Map<string,HabitLog[]>();
     for(const l of logs){
@@ -45,9 +41,7 @@ export function HabitDashboard({habits,logs,today,streak,progress,toggle,adjust,
       const level=strength(h,log);
       return {date,level,label: date ? pretty(date)+' · '+(level>1?'Done':level?'Partial':'No check-in') : 'Future date'};
     };
-    const hRecords=[...entries.values()].filter(l=>strength(h,l)>0).sort((a,b)=>b.date.localeCompare(a.date));
-    const hStats=calculateHabitStreakStats(h,hRecords,today);
-    return {id,h,entries,cell,completedToday,name:h.name,theme:themes[h.color]||'amber',icon:icons[h.icon]||'sparkles' as HabitIconKey,recentCells:mini.map(cell),streak:hStats.currentStreak,category:h.category};
+    return {id,h,entries,cell,completedToday,name:h.name,theme:themes[h.color]||'amber',icon:icons[h.icon]||'sparkles' as HabitIconKey,recentCells:mini.map(cell)};
   });
   const selected=items.find(x=>x.id===params.get('habit'));
   async function save(h:Habit,delta?:number){
@@ -56,32 +50,15 @@ export function HabitDashboard({habits,logs,today,streak,progress,toggle,adjust,
     try{await (delta===undefined?toggle(h):adjust(h,delta))}finally{setBusy('')}
   }
   const toast=message && <p className="sp-notice" role="status">{message}</p>;
-  const rawName=profile?.displayName||profile?.name||'Explorer';
-  const userName=!isGuest?(rawName.replace(/^Guest\s+/i,'').trim()||'Explorer'):rawName;
-  const userInitial=userName.charAt(0).toUpperCase();
-  const lifetimeXP=Math.max(getStoredLifetimeXP(),Number((profile as any)?.lifetimeXP||0));
-  const weekPoints=useMemo(()=>{
-    const dayLabels=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-    return weekDates.map((d,i)=>{
-      const count=items.filter(item=>strength(item.h,item.entries.get(d))>1).length;
-      const pct=items.length>0?Math.round((count/items.length)*100):0;
-      return {label:dayLabels[i]||d.slice(8),count,pct};
-    });
-  },[weekDates,items]);
   if(!selected) return <>
-    <EditorialDashboard
-      habits={items}
-      globalStreak={streak}
-      lifetimeXP={lifetimeXP}
-      weekPoints={weekPoints}
-      busy={busy}
-      userName={userName}
-      userInitial={userInitial}
-      onAddHabit={()=>nav('/habits/new')}
-      onSelectHabit={item=>{setPage(0);setHint('');nav('/?habit='+encodeURIComponent(item.id))}}
+    <StreakHabitsView habits={items} globalStreak={streak} busy={busy}
+      onAddHabit={()=>nav('/habits/new')} onSelectHabit={item=>{setPage(0);setHint('');nav('/?habit='+encodeURIComponent(item.id))}}
       onToggleCheckIn={id=>void save(items.find(x=>x.id===id)!.h)}
-      onNavigate={path=>nav(path)}
-    />
+      dock={<div className="sp-shortcuts">
+        <button onClick={()=>nav('/?view=dashboard')}><LayoutDashboard/>Dashboard</button>
+        <button onClick={()=>nav('/calendar')}><CalendarDays/>Planner</button>
+        <button onClick={()=>nav('/more')}><CircleUserRound/>Profile</button>
+      </div>}/>
     {toast}
   </>;
   const {h,entries,id,cell}=selected;
