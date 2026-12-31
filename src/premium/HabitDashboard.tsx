@@ -41,7 +41,9 @@ export function HabitDashboard({habits,logs,today,streak,progress,toggle,adjust,
       const level=strength(h,log);
       return {date,level,label: date ? pretty(date)+' · '+(level>1?'Done':level?'Partial':'No check-in') : 'Future date'};
     };
-    return {id,h,entries,cell,completedToday,name:h.name,theme:themes[h.color]||'amber',icon:icons[h.icon]||'sparkles' as HabitIconKey,recentCells:mini.map(cell)};
+    const hRecords=[...entries.values()].filter(l=>strength(h,l)>0).sort((a,b)=>b.date.localeCompare(a.date));
+    const hStats=calculateHabitStreakStats(h,hRecords,today);
+    return {id,h,entries,cell,completedToday,currentStreak:hStats.currentStreak,name:h.name,theme:themes[h.color]||'amber',icon:icons[h.icon]||'sparkles' as HabitIconKey,recentCells:mini.map(cell)};
   });
   const selected=items.find(x=>x.id===params.get('habit'));
   async function save(h:Habit,delta?:number){

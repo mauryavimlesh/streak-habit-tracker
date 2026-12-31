@@ -860,11 +860,55 @@
 
 /* Espresso overview */
 .sp-shell.copper {
-  max-width:540px; min-width:0; padding:22px clamp(14px,4.2vw,22px) 124px;
+  max-width:540px; min-width:0; padding:22px clamp(14px,4.2vw,22px) 136px;
   background:radial-gradient(ellipse 100% 480px at 0 13%,#3c190a80,transparent),
     radial-gradient(ellipse 80% 400px at 100% 46%,#4d1c0966,transparent),#110d0b;
   color:#fff7f1; font:500 14px/1.35 system-ui,sans-serif;
   font-variant-numeric:tabular-nums;
+}
+.cu-overview-grid { display:block; }
+.cu-habit-streak {
+  margin-left:auto; flex-shrink:0; display:inline-flex; align-items:center; gap:2px;
+  font-size:11px; font-weight:700; color:#ffcda4;
+  background:#ed762524; border:1px solid #ffba8038; border-radius:999px; padding:2px 7px;
+}
+.cu-perfect-day {
+  border-color:#ffca8a66 !important;
+  box-shadow:inset 0 1px #ffebd228, 0 0 28px #f98c3526 !important;
+}
+.cu-perfect-day .cu-meter i {
+  background:linear-gradient(90deg,#ffd180,#ff9a52,#86efac);
+  box-shadow:0 0 18px #ffbe7566;
+}
+.copper button { transition:transform .16s ease, background .18s ease, border-color .18s ease; }
+.copper button:active { transform:scale(.97); }
+.copper button:focus-visible { outline:2px solid #ffbe82; outline-offset:2px; }
+.copper .cu-track i { transition:height .5s cubic-bezier(.22,1,.36,1); }
+.copper .cu-meter i { transition:width .55s cubic-bezier(.22,1,.36,1); }
+.copper .sp-habit-card { transition:transform .18s ease, border-color .2s ease; }
+.copper .sp-habit-card:hover { transform:translateY(-2px); border-color:#ffcf9e36; }
+
+@media (min-width: 900px) {
+  .sp-shell.copper {
+    max-width: 980px;
+    padding: 32px 28px 140px;
+  }
+  .cu-overview-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 16px;
+    align-items: stretch;
+  }
+  .cu-overview-grid .cu-panel {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .copper .sp-habits-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
 }
 .copper :is(h1,h2,button,input,small,strong,b,span){font-family:inherit}
 .copper button{cursor:pointer}
