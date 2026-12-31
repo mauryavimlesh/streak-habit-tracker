@@ -116,14 +116,12 @@ export function StreakFocusView({
           onClick={() => setSubjectOpen((prev) => !prev)}
           aria-expanded={subjectOpen}
           aria-haspopup="listbox"
-          className="sp-btn-reset sp-pill-btn"
+          className="sp-btn-reset sp-pill-btn sp-tint-pill"
           style={{
-            background: 'rgba(255, 190, 130, 0.08)',
-            borderColor: 'rgba(255, 170, 100, 0.2)',
             padding: '0 16px', maxWidth:'100%',
           }}
         >
-          <HabitIcon icon={activeSubject.icon || 'atom'} size={17} color="#f3c69f" />
+          <HabitIcon icon={activeSubject.icon || 'atom'} size={17} color="var(--sp-focus-icon, #f3c69f)" />
           <span style={{overflow:"hidden",whiteSpace:"nowrap",textOverflow:"ellipsis"}}>{activeSubject.name}</span>
           {!hasStarted && <ChevronDown size={15} style={{ opacity: 0.72 }} aria-hidden="true" />}
         </button>
@@ -143,7 +141,7 @@ export function StreakFocusView({
                 className="sp-btn-reset sp-menu-item"
               >
                 <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <HabitIcon icon={sub.icon || 'atom'} size={15} color="#ff923c" />
+                  <HabitIcon icon={sub.icon || 'atom'} size={15} color="var(--sp-focus-tick, #ff923c)" />
                   <span>{sub.name}</span>
                 </span>
               </button>
@@ -155,7 +153,7 @@ export function StreakFocusView({
       <section className="sp-focus-ring-wrap" aria-label={up?"Stopwatch":"Focus countdown"}>
         <svg
           viewBox="0 0 260 260"
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', filter: 'drop-shadow(0 0 3px #f96a1970)' }}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', filter: 'var(--sp-focus-glow, drop-shadow(0 0 3px #f96a1970))' }}
           aria-hidden="true"
         >
           {Array.from({ length: totalTicks }, (_, i) => {
@@ -168,7 +166,7 @@ export function StreakFocusView({
                 y1="14"
                 x2="130"
                 y2="28"
-                stroke={lit ? '#ff7d1e' : 'rgba(255, 225, 195, 0.14)'}
+                stroke={lit ? 'var(--sp-focus-tick, #ff7d1e)' : 'var(--sp-focus-track, rgba(255, 225, 195, 0.14))'}
                 strokeWidth={lit ? '3.4' : '2.8'}
                 strokeLinecap="round"
                 transform={`rotate(${angle} 130 130)`}
@@ -224,12 +222,12 @@ export function StreakFocusView({
         >
           {isRunning ? (
             <>
-              <Pause size={18} fill="#fff" aria-hidden="true" />
+              <Pause size={18} fill="currentColor" aria-hidden="true" />
               <span>Pause</span>
             </>
           ) : (
             <>
-              <Play size={18} fill="#fff" aria-hidden="true" />
+              <Play size={18} fill="currentColor" aria-hidden="true" />
               <span>{hasStarted ? 'Resume' : 'Start'}</span>
             </>
           )}
@@ -265,7 +263,7 @@ export function StreakFocusView({
       >
         <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.92rem', fontWeight: 500 }}>
           {isRainPlaying ? (
-            <Volume2 size={18} style={{ color: '#ff8a24' }} aria-hidden="true" />
+            <Volume2 size={18} style={{ color: 'var(--sp-focus-tick, #ff8a24)' }} aria-hidden="true" />
           ) : (
             <VolumeX size={18} style={{ color: 'rgba(255,255,255,0.62)' }} aria-hidden="true" />
           )}

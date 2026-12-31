@@ -24,11 +24,25 @@ interface ThemeItem {
 
 const ALL_THEME_ITEMS: ThemeItem[] = [
   {
+    id: 'mono',
+    name: 'Mono Graphite',
+    desc: 'Default · Minimal charcoal & crisp white',
+    bgPreview: '#0a0a0b',
+    surfacePreview: '#141417',
+  },
+  {
+    id: 'dark',
+    name: 'Espresso (Copper)',
+    desc: 'Warm brown glass & copper highlights',
+    bgPreview: '#110d0b',
+    surfacePreview: '#21110b',
+  },
+  {
     id: 'system',
     name: 'System',
     desc: 'Follows your device settings',
-    bgPreview: '#110d0b',
-    surfacePreview: '#21110b',
+    bgPreview: '#0a0a0b',
+    surfacePreview: '#141417',
   },
   {
     id: 'light',
@@ -36,13 +50,6 @@ const ALL_THEME_ITEMS: ThemeItem[] = [
     desc: 'High contrast light mode',
     bgPreview: '#f5f5f7',
     surfacePreview: '#ffffff',
-  },
-  {
-    id: 'dark',
-    name: 'Espresso',
-    desc: 'Warm brown glass and copper highlights',
-    bgPreview: '#110d0b',
-    surfacePreview: '#21110b',
   },
   {
     id: 'oled',
@@ -96,6 +103,8 @@ const ALL_THEME_ITEMS: ThemeItem[] = [
 ];
 
 const ACCENT_LIST: { id: AccentColor; label: string; hex: string }[] = [
+  { id: 'mono', label: 'Mono', hex: '#f4f4f5' },
+  { id: 'orange', label: 'Copper', hex: '#e8a77d' },
   { id: 'lime', label: 'Lime', hex: '#8cee28' },
   { id: 'cyan', label: 'Cyan', hex: '#22d3ee' },
   { id: 'teal', label: 'Teal', hex: '#10b981' },
@@ -105,7 +114,6 @@ const ACCENT_LIST: { id: AccentColor; label: string; hex: string }[] = [
   { id: 'purple', label: 'Purple', hex: '#a855f7' },
   { id: 'pink', label: 'Neon', hex: '#ec4899' },
   { id: 'amber', label: 'Golden', hex: '#f59e0b' },
-  { id: 'orange', label: 'Copper', hex: '#e8a77d' },
   { id: 'red', label: 'Crimson', hex: '#ef4444' },
 ];
 
@@ -119,7 +127,14 @@ export default function ThemesAppearance() {
   }, []);
 
   const handleUpdate = (updates: Partial<AppearanceSettings>) => {
-    const updated = { ...settings, ...updates, paletteVersion: 2 };
+    const next = { ...updates };
+    // Pair signature presets smoothly unless the user chose a custom accent
+    if (next.theme === 'mono' && (!next.accent && (settings.accent === 'orange' || settings.accent === 'lime'))) {
+      next.accent = 'mono';
+    } else if (next.theme === 'dark' && (!next.accent && settings.accent === 'mono')) {
+      next.accent = 'orange';
+    }
+    const updated = { ...settings, ...next, paletteVersion: 3 };
     setSettings(updated);
     saveAppearanceSettings(updated);
     if (updateProfile) {
@@ -134,8 +149,8 @@ export default function ThemesAppearance() {
     }
   };
 
-  const activeAccent = ACCENT_COLOR_MAP[settings.accent] || ACCENT_COLOR_MAP.lime;
-  const currentThemeInfo = THEME_MODE_MAP[settings.theme] || { name: 'Clean Light' };
+  const activeAccent = ACCENT_COLOR_MAP[settings.accent] || ACCENT_COLOR_MAP.mono;
+  const currentThemeInfo = THEME_MODE_MAP[settings.theme] || { name: 'Mono Graphite' };
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-text-primary pb-32">
@@ -272,7 +287,10 @@ export default function ThemesAppearance() {
                     style={{ backgroundColor: acc.hex }}
                   >
                     {isSelected && (
-                      <Check className="w-3.5 h-3.5 stroke-[3] text-black" />
+                      <Check
+                        className="w-3.5 h-3.5 stroke-[3]"
+                        style={{ color: ACCENT_COLOR_MAP[acc.id]?.contrast || '#09090b' }}
+                      />
                     )}
                   </div>
                   <span className="text-[11px] font-medium text-text-muted mt-1.5 text-center truncate max-w-[68px]">
@@ -315,9 +333,10 @@ export default function ThemesAppearance() {
               >
                 <div
                   className={cn(
-                    'w-5 h-5 rounded-full bg-white shadow-sm transition-transform',
-                    (settings.ambientGlow ?? true) ? 'translate-x-6' : 'translate-x-0'
+                    'w-5 h-5 rounded-full shadow-sm transition-transform',
+                    (settings.ambientGlow ?? true) ? 'translate-x-6' : 'translate-x-0 bg-white'
                   )}
+                  style={(settings.ambientGlow ?? true) ? { backgroundColor: activeAccent.contrast } : undefined}
                 />
               </button>
             </div>
@@ -346,9 +365,10 @@ export default function ThemesAppearance() {
               >
                 <div
                   className={cn(
-                    'w-5 h-5 rounded-full bg-white shadow-sm transition-transform',
-                    (settings.glassEffect ?? true) ? 'translate-x-6' : 'translate-x-0'
+                    'w-5 h-5 rounded-full shadow-sm transition-transform',
+                    (settings.glassEffect ?? true) ? 'translate-x-6' : 'translate-x-0 bg-white'
                   )}
+                  style={(settings.glassEffect ?? true) ? { backgroundColor: activeAccent.contrast } : undefined}
                 />
               </button>
             </div>
@@ -377,9 +397,10 @@ export default function ThemesAppearance() {
               >
                 <div
                   className={cn(
-                    'w-5 h-5 rounded-full bg-white shadow-sm transition-transform',
-                    !(settings.compactMode ?? false) ? 'translate-x-6' : 'translate-x-0'
+                    'w-5 h-5 rounded-full shadow-sm transition-transform',
+                    !(settings.compactMode ?? false) ? 'translate-x-6' : 'translate-x-0 bg-white'
                   )}
+                  style={!(settings.compactMode ?? false) ? { backgroundColor: activeAccent.contrast } : undefined}
                 />
               </button>
             </div>

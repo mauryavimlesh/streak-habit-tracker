@@ -1,5 +1,6 @@
 export type ThemeMode =
   | 'system'
+  | 'mono'
   | 'dark'
   | 'light'
   | 'glass'
@@ -11,6 +12,7 @@ export type ThemeMode =
   | 'cosmic';
 
 export type AccentColor =
+  | 'mono'
   | 'lime'
   | 'cyan'
   | 'blue'
@@ -38,6 +40,7 @@ export const ACCENT_COLOR_MAP: Record<
   AccentColor,
   { hex: string; contrast: string; name: string; bgClass: string }
 > = {
+  mono: { hex: '#f4f4f5', contrast: '#09090b', name: 'Graphite', bgClass: 'bg-[#f4f4f5]' },
   lime: { hex: '#8cee28', contrast: '#0a1003', name: 'Lime', bgClass: 'bg-[#8cee28]' },
   cyan: { hex: '#22d3ee', contrast: '#021a22', name: 'Cyan', bgClass: 'bg-[#22d3ee]' },
   teal: { hex: '#10b981', contrast: '#011714', name: 'Teal', bgClass: 'bg-[#10b981]' },
@@ -72,6 +75,23 @@ export interface ThemeTokens {
 }
 
 export const THEME_CONFIGS: Record<Exclude<ThemeMode, 'system'>, ThemeTokens> = {
+  mono: {
+    name: 'Mono Graphite',
+    desc: 'Minimal charcoal, smoked slate & crisp white',
+    bg: '#0a0a0b',
+    surface: '#141417',
+    surfaceElevated: '#1d1d21',
+    surfaceGlass: 'rgba(20, 20, 23, 0.86)',
+    surfaceGlassSubtle: 'rgba(255, 255, 255, 0.04)',
+    surfaceGlassElevated: '#222227',
+    surfaceGlassBorder: 'rgba(255, 255, 255, 0.09)',
+    border: 'rgba(255, 255, 255, 0.10)',
+    textPrimary: '#f4f4f5',
+    textSecondary: '#d4d4d8',
+    textMuted: '#a1a1aa',
+    shadow: '0 8px 30px -4px rgba(0, 0, 0, 0.65)',
+    overlay: 'rgba(0, 0, 0, 0.78)',
+  },
   dark: {
     name: 'Espresso',
     desc: 'Warm brown glass and copper highlights',
@@ -234,8 +254,14 @@ export const THEME_MODE_MAP: Record<ThemeMode, { name: string; desc: string; bg:
   system: {
     name: 'System',
     desc: 'Follows your device settings',
-    bg: '#0d0e12',
-    cardBg: '#13151b',
+    bg: '#0a0a0b',
+    cardBg: '#141417',
+  },
+  mono: {
+    name: 'Mono Graphite',
+    desc: 'Minimal charcoal, smoked slate & crisp white',
+    bg: THEME_CONFIGS.mono.bg,
+    cardBg: THEME_CONFIGS.mono.surface,
   },
   dark: {
     name: 'Espresso',
@@ -294,15 +320,17 @@ export const THEME_MODE_MAP: Record<ThemeMode, { name: string; desc: string; bg:
 };
 
 const DEFAULT_SETTINGS: AppearanceSettings = {
-  theme: 'dark',
-  accent: 'orange',
+  paletteVersion: 3,
+  theme: 'mono',
+  accent: 'mono',
   glassEffect: true,
-  ambientGlow: true,
+  ambientGlow: false,
   compactMode: false,
 };
 
 const VALID_THEMES: ThemeMode[] = [
   'system',
+  'mono',
   'dark',
   'light',
   'glass',
@@ -315,6 +343,7 @@ const VALID_THEMES: ThemeMode[] = [
 ];
 
 const VALID_ACCENTS: AccentColor[] = [
+  'mono',
   'lime',
   'cyan',
   'blue',
@@ -332,23 +361,32 @@ export function readAppearanceSettings(saved?: string): AppearanceSettings {
   try {
     const raw = saved ?? localStorage.getItem(LOCAL_THEME_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = VALID_THEMES.includes(raw as ThemeMode) ? {theme:raw} : JSON.parse(raw);
-    if (!parsed.paletteVersion && parsed.theme === 'dark' && parsed.accent === 'lime') {
-      parsed.accent = 'orange';
+    const parsed = VALID_THEMES.includes(raw as ThemeMode) ? { theme: raw } : JSON.parse(raw);
+
+    // Promote legacy unversioned defaults to Mono Graphite while preserving explicit v3 choices (incl. Espresso/Copper)
+    if (!parsed.paletteVersion || parsed.paletteVersion < 3) {
+      if (
+        (parsed.theme === 'dark' || parsed.theme === 'system' || !parsed.theme) &&
+        (!parsed.accent || parsed.accent === 'orange' || parsed.accent === 'lime')
+      ) {
+        parsed.theme = parsed.theme === 'system' ? 'system' : 'mono';
+        parsed.accent = 'mono';
+      }
+      parsed.paletteVersion = 3;
     }
-    
+
     // Normalization
     let theme: ThemeMode = parsed.theme;
     if (theme === ('amoled' as any)) theme = 'oled';
     if (theme === ('emerald' as any)) theme = 'forest';
     if (!VALID_THEMES.includes(theme)) {
-      theme = 'dark';
+      theme = 'mono';
     }
 
     let accent: AccentColor = parsed.accent;
     if (accent === ('emerald' as any)) accent = 'teal';
     if (!VALID_ACCENTS.includes(accent)) {
-      accent = 'orange';
+      accent = 'mono';
     }
 
     return { ...DEFAULT_SETTINGS, ...parsed, theme, accent };
@@ -371,16 +409,16 @@ export function applyAppearanceSettings(settings: AppearanceSettings): void {
   const root = document.documentElement;
 
   // Resolve active theme configuration
-  let resolvedMode: Exclude<ThemeMode, 'system'> = 'dark';
+  let resolvedMode: Exclude<ThemeMode, 'system'> = 'mono';
   if (settings.theme === 'system') {
     const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    resolvedMode = isDark ? 'dark' : 'light';
+    resolvedMode = isDark ? 'mono' : 'light';
   } else {
     resolvedMode = settings.theme;
   }
 
-  const tokens = THEME_CONFIGS[resolvedMode] || THEME_CONFIGS.dark;
-  const accentInfo = ACCENT_COLOR_MAP[settings.accent] || ACCENT_COLOR_MAP.lime;
+  const tokens = THEME_CONFIGS[resolvedMode] || THEME_CONFIGS.mono;
+  const accentInfo = ACCENT_COLOR_MAP[settings.accent] || ACCENT_COLOR_MAP.mono;
 
   // Set data attributes on html root
   root.setAttribute('data-theme', settings.theme);
@@ -424,9 +462,11 @@ export function applyAppearanceSettings(settings: AppearanceSettings): void {
   root.style.setProperty('--app-accent', accentInfo.hex);
   root.style.setProperty('--accent-contrast', accentInfo.contrast);
 
-  // Global body background
+  // Global body background & browser theme-color bar sync
   document.body.style.backgroundColor = tokens.bg;
   document.body.style.color = tokens.textPrimary;
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', tokens.bg);
 }
 
 if (typeof window !== 'undefined') {

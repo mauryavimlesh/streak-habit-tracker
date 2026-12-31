@@ -511,6 +511,32 @@ nav[data-pwa-bottom-nav] {
 body, button, input, textarea, select {
   font-family: "Plus Jakarta Sans", system-ui, sans-serif;
 }
+:root[data-resolved-theme="mono"] {
+  color-scheme: dark;
+  --mono-panel: radial-gradient(ellipse at top left, rgba(255, 255, 255, 0.05), transparent 76%), linear-gradient(155deg, #16161a, #0f0f12);
+  --mono-edge: inset 0 1px rgba(255, 255, 255, 0.07), 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+[data-resolved-theme="mono"] :is(.bg-background, .cu-more) {
+  background-image: radial-gradient(ellipse 95% 420px at 0 0, rgba(255, 255, 255, 0.045), transparent);
+}
+[data-resolved-theme="mono"] :is(.apple-card,div.bg-surface-card,section.bg-surface-card,.cu-editor>div>div.space-y-4) {
+  background-image: var(--mono-panel);
+  box-shadow: var(--mono-edge);
+}
+[data-resolved-theme="mono"] .cu-more .cu-profile {
+  background-image: radial-gradient(ellipse at 0 0, rgba(255, 255, 255, 0.09), transparent 72%), linear-gradient(135deg, #1b1b20, #101013);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+[data-resolved-theme="mono"] .cu-more .cu-glyph {
+  color: #f4f4f5;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+[data-resolved-theme="mono"] .cu-more section button:hover .cu-glyph {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
 :root[data-resolved-theme="dark"] {
   color-scheme: dark;
   --copper-panel: radial-gradient(ellipse at top left, #58260f88, transparent 80%), linear-gradient(115deg,#271309,#140a06);
@@ -546,9 +572,79 @@ body, button, input, textarea, select {
   border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)
 }
 .cu-save {padding:0 18px;background:var(--accent);color:var(--accent-contrast);border-radius:32px}
+[data-accent="mono"] :is(.cu-save,button.bg-accent-primary:not([aria-pressed])) {
+  background: #f4f4f5;
+  background-image: linear-gradient(180deg, #ffffff, #e4e4e7);
+  color: #09090b;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.9), 0 5px 18px rgba(0, 0, 0, 0.35);
+}
+[data-accent="mono"] :is(.cu-save,button.bg-accent-primary:not([aria-pressed])):hover {
+  background: #ffffff;
+  background-image: linear-gradient(180deg, #ffffff, #f4f4f5);
+}
 [data-accent="orange"] :is(.cu-save,button.bg-accent-primary:not([aria-pressed])) {
   background-image:linear-gradient(#eac09d,#df9468);
   color:#260d02;box-shadow:inset 0 1px #ffdfc177,0 5px 16px #c04d1029;
+}
+
+/* Settings & Permissions theme-aware surfaces */
+.cu-settings-page {
+  background:
+    radial-gradient(ellipse 65% 35% at 20% 0%, rgba(196, 114, 58, 0.14), transparent 65%),
+    #08080a;
+}
+.cu-settings-header {
+  background: rgba(8, 8, 10, 0.85);
+}
+.cu-settings-card {
+  background: rgba(20, 20, 24, 0.95);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.cu-switch-on {
+  background: linear-gradient(90deg, #f5bb8d, #e08a50);
+}
+.cu-switch-thumb-on {
+  background: #ffffff;
+}
+[data-resolved-theme="mono"] .cu-settings-page {
+  background:
+    radial-gradient(ellipse 75% 36% at 15% 0%, rgba(255, 255, 255, 0.055), transparent 65%),
+    #0a0a0b;
+}
+[data-resolved-theme="mono"] .cu-settings-header {
+  background: rgba(10, 10, 11, 0.86);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+[data-resolved-theme="mono"] .cu-settings-card {
+  background: linear-gradient(160deg, rgba(22, 22, 26, 0.94), rgba(14, 14, 17, 0.96));
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.05), 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+[data-resolved-theme="mono"] .cu-switch-on,
+[data-accent="mono"] .cu-switch-on {
+  background: #f4f4f5;
+}
+[data-resolved-theme="mono"] .cu-switch-thumb-on,
+[data-accent="mono"] .cu-switch-thumb-on {
+  background: #09090b;
+}
+[data-resolved-theme="mono"] .cu-settings-page :is(.bg-amber-500\/15, .bg-amber-500\/10) {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+[data-resolved-theme="mono"] .cu-settings-page :is(.border-amber-400\/25, .border-amber-400\/20, .border-amber-500\/20) {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+[data-resolved-theme="mono"] .cu-settings-page :is(.text-amber-300, .text-amber-200) {
+  color: #f4f4f5;
+}
+[data-resolved-theme="mono"] .cu-settings-page :is(.bg-sky-500\/15, .bg-sky-500\/10, .bg-emerald-500\/10) {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+[data-resolved-theme="mono"] .cu-settings-page :is(.border-sky-400\/25, .border-sky-500\/20, .border-emerald-500\/20) {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+[data-resolved-theme="mono"] .cu-settings-page :is(.text-sky-300, .text-sky-400, .text-emerald-400) {
+  color: #d4d4d8;
 }
 @media(max-width:360px){
   .cu-editor>div>div.space-y-4{padding:12px}
@@ -556,7 +652,7 @@ body, button, input, textarea, select {
   .cu-more section button{padding-inline:7px}
 }
 
-[data-resolved-theme="dark"] :is(
+:is([data-resolved-theme="dark"], [data-resolved-theme="mono"]) :is(
   [class~="text-[#7d8495]"],
   [class~="text-[#8c94a8]"],
   [class~="text-[#8c94a5]"],
@@ -566,19 +662,19 @@ body, button, input, textarea, select {
   [class~="text-[#9ba3b5]"]
 ) { color: var(--text-muted); }
 
-[data-resolved-theme="dark"] :is(
+:is([data-resolved-theme="dark"], [data-resolved-theme="mono"]) :is(
   [class~="placeholder-[#7d8495]"],
   [class~="placeholder-[#8c94a8]"]
 )::placeholder { color: var(--text-muted); }
 
-[data-resolved-theme="dark"] :is(
+:is([data-resolved-theme="dark"], [data-resolved-theme="mono"]) :is(
   [class~="bg-[#0d0e12]"],
   [class~="bg-[#0b0e13]"],
   [class~="bg-[#0b0c10]"],
   [class~="bg-[#0d0f14]"]
 ) { background-color: var(--background); }
 
-[data-resolved-theme="dark"] :is(
+:is([data-resolved-theme="dark"], [data-resolved-theme="mono"]) :is(
   [class~="bg-[#181c25]"],
   [class~="bg-[#1a1d27]"],
   [class~="bg-[#16181f]"],
@@ -597,7 +693,7 @@ body, button, input, textarea, select {
   [class~="bg-[#181c26]"]
 ) { background-color: var(--surface); }
 
-[data-resolved-theme="dark"] :is(
+:is([data-resolved-theme="dark"], [data-resolved-theme="mono"]) :is(
   [class~="border-[#1f232c]"],
   [class~="border-[#262c3b]"],
   [class~="border-[#262c3d]"],
@@ -607,21 +703,38 @@ body, button, input, textarea, select {
   [class~="border-[#1e222c]"]
 ) { border-color: var(--border); }
 
-[data-resolved-theme="dark"] :is(
+:is([data-resolved-theme="dark"], [data-resolved-theme="mono"]) :is(
   [class~="text-[#a5ff36]"],
   [class~="text-[#9eff38]"],
   [class~="text-[#8cee28]"]
 ) { color: var(--accent); }
 
-[data-resolved-theme="dark"] :is(
+:is([data-resolved-theme="dark"], [data-resolved-theme="mono"]) :is(
   [class~="bg-[#a5ff36]"],
   [class~="bg-[#9eff38]"]
 ) { background-color: var(--accent); }
 
-[data-resolved-theme="dark"] :is(
+:is([data-resolved-theme="dark"], [data-resolved-theme="mono"]) :is(
   [class~="border-[#a5ff36]"],
   [class~="border-[#9eff38]"]
 ) { border-color: var(--accent); }
+
+[data-resolved-theme="mono"] :is(
+  [class~="hover:text-[#a5ff36]"]:hover,
+  [class~="hover:text-[#9eff38]"]:hover
+) { color: #ffffff; }
+
+[data-resolved-theme="mono"] .cu-more :is(.bg-amber-500\/10) {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f4f4f5;
+}
+[data-resolved-theme="mono"] .cu-more .text-amber-400 {
+  color: #f4f4f5;
+}
+[data-resolved-theme="mono"] .cu-more .fill-amber-400 {
+  fill: #f4f4f5;
+}
 
 /* Shared mascot treatment for splash, account and install surfaces. */
 img[src^="/penguin-512.png"] { border-radius: 24%; filter: none; }

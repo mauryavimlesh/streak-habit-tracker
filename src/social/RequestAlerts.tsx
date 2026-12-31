@@ -32,12 +32,12 @@ function SwitchPill({
       disabled={disabled}
       onClick={onClick}
       className={`relative w-11 h-6 rounded-full transition-colors shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-        checked ? 'bg-gradient-to-r from-[#f5bb8d] to-[#e08a50]' : 'bg-white/15'
+        checked ? 'cu-switch-on' : 'bg-white/15'
       }`}
     >
       <span
-        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
-          checked ? 'translate-x-5' : 'translate-x-0'
+        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full shadow-sm transition-transform ${
+          checked ? 'translate-x-5 cu-switch-thumb-on' : 'translate-x-0 bg-white'
         }`}
       />
     </button>
@@ -91,7 +91,7 @@ export function Permissions({ uid }: { uid: string }) {
   return (
     <div className="space-y-4">
       {/* Permissions Card */}
-      <section className="rounded-3xl bg-[#141418]/95 border border-white/[0.08] p-5 space-y-4 backdrop-blur-md">
+      <section className="cu-settings-card rounded-3xl border p-5 space-y-4 backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/25 flex items-center justify-center text-amber-300">
@@ -145,7 +145,7 @@ export function Permissions({ uid }: { uid: string }) {
       </section>
 
       {/* Group Privacy Card */}
-      <section className="rounded-3xl bg-[#141418]/95 border border-white/[0.08] p-5 space-y-4 backdrop-blur-md">
+      <section className="cu-settings-card rounded-3xl border p-5 space-y-4 backdrop-blur-md">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-300">
             <Shield className="w-4 h-4" />

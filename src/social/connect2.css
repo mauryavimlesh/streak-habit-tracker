@@ -55,3 +55,76 @@
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 20px;
 }
+
+/* Mono Graphite deep integration for Connect 2.0 (Espresso/Copper stays default above) */
+[data-resolved-theme="mono"] .connect2-page {
+  background:
+    radial-gradient(ellipse 70% 38% at 15% 0%, rgba(255, 255, 255, 0.055), transparent 65%),
+    radial-gradient(ellipse 50% 32% at 92% 8%, rgba(255, 255, 255, 0.03), transparent 65%),
+    #0a0a0b;
+  color: #f4f4f5;
+}
+
+[data-resolved-theme="mono"] .connect2-card {
+  background: linear-gradient(155deg, rgba(22, 22, 26, 0.94), rgba(14, 14, 17, 0.96));
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+[data-resolved-theme="mono"] .connect2-card-glow {
+  background:
+    radial-gradient(ellipse at top right, rgba(255, 255, 255, 0.09), transparent 65%),
+    linear-gradient(160deg, rgba(28, 28, 33, 0.95), rgba(14, 14, 17, 0.97));
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+[data-resolved-theme="mono"] .connect2-ring-focus {
+  background: conic-gradient(from 180deg, #ffffff, #71717a, #ffffff);
+}
+
+[data-resolved-theme="mono"] .connect2-page :is(
+  [class*="from-[#f5bb8d]"],
+  [class*="bg-amber-400"]:not([class*="bg-amber-400/"])
+) {
+  background: #f4f4f5;
+  background-image: linear-gradient(180deg, #ffffff, #e4e4e7);
+  color: #09090b;
+}
+
+[data-resolved-theme="mono"] .connect2-page [class*="from-amber-400"] {
+  background-image: linear-gradient(90deg, #d4d4d8, #ffffff);
+}
+
+[data-resolved-theme="mono"] .connect2-page :is(.text-amber-300, .text-amber-200, .text-amber-100) {
+  color: #f4f4f5;
+}
+
+[data-resolved-theme="mono"] .connect2-page :is(.hover\:text-amber-200:hover) {
+  color: #ffffff;
+}
+
+[data-resolved-theme="mono"] .connect2-page :is(.bg-amber-500\/15, .bg-amber-500\/20, .bg-amber-400\/20, .bg-orange-950\/60) {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-resolved-theme="mono"] .connect2-page :is(.border-amber-400, .border-amber-400\/25, .border-amber-400\/30, .border-amber-400\/40, .border-orange-400\/30) {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+[data-resolved-theme="mono"] .connect2-page :is(.hover\:border-amber-400\/40:hover, .hover\:border-amber-300\/50:hover, .group:hover .group-hover\:border-amber-400\/50) {
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+[data-resolved-theme="mono"] .connect2-page :is(.text-orange-200, .text-orange-200\/70) {
+  color: #d4d4d8;
+}
+
+[data-resolved-theme="mono"] .connect2-page [class*="bg-[#1a1514]"] {
+  background-color: #16161a;
+}
+
+[data-resolved-theme="mono"] .meet-fast form .meet-go,
+[data-resolved-theme="mono"] .study .meet-fast form .meet-go,
+[data-resolved-theme="mono"] .connect-page .study-launch button:first-child {
+  background: linear-gradient(180deg, #ffffff, #e4e4e7);
+  color: #09090b;
+}

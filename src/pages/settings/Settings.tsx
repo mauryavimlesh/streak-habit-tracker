@@ -127,15 +127,9 @@ export default function Settings() {
     : rawName;
 
   return (
-    <div
-      className="flex flex-col min-h-screen text-white pb-28"
-      style={{
-        background:
-          'radial-gradient(ellipse 65% 35% at 20% 0%, rgba(196, 114, 58, 0.14), transparent 65%), #08080a',
-      }}
-    >
+    <div className="cu-settings-page flex flex-col min-h-screen text-white pb-28">
       {/* Header */}
-      <header className="sticky top-0 z-20 bg-[#08080a]/85 backdrop-blur-xl border-b border-white/[0.08] px-5 py-4 flex items-center justify-between">
+      <header className="cu-settings-header sticky top-0 z-20 backdrop-blur-xl border-b border-white/[0.08] px-5 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3 max-w-2xl mx-auto w-full">
           <button
             onClick={() => navigate('/more')}
@@ -153,7 +147,7 @@ export default function Settings() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-2xl mx-auto w-full px-5 pt-5 space-y-4">
-        <div className="p-5 rounded-3xl bg-[#141418]/95 border border-white/[0.08] space-y-3 backdrop-blur-md">
+        <div className="cu-settings-card p-5 rounded-3xl border space-y-3 backdrop-blur-md">
           <span className="text-[10px] font-bold text-white/45 uppercase tracking-[0.16em] block">
             Profile &amp; Account
           </span>
@@ -308,7 +302,7 @@ export default function Settings() {
         {user && !isGuest && <Permissions uid={user.uid} />}
 
         {/* General Preferences */}
-        <div className="p-5 rounded-3xl bg-[#141418]/95 border border-white/[0.08] space-y-4 backdrop-blur-md">
+        <div className="cu-settings-card p-5 rounded-3xl border space-y-4 backdrop-blur-md">
           <span className="text-[10px] font-bold text-white/45 uppercase tracking-[0.16em] block">
             General Preferences
           </span>
@@ -396,13 +390,13 @@ export default function Settings() {
               onClick={() => handleUpdateSetting({ aiContextSharing: !settings.aiContextSharing })}
               className={cn(
                 'w-11 h-6 rounded-full transition-colors relative cursor-pointer shrink-0',
-                settings.aiContextSharing ? 'bg-gradient-to-r from-[#f5bb8d] to-[#e08a50]' : 'bg-white/15'
+                settings.aiContextSharing ? 'cu-switch-on' : 'bg-white/15'
               )}
             >
               <div
                 className={cn(
-                  'w-5 h-5 rounded-full top-0.5 left-0.5 bg-white absolute shadow-sm transition-transform',
-                  settings.aiContextSharing ? 'translate-x-5' : 'translate-x-0'
+                  'w-5 h-5 rounded-full top-0.5 left-0.5 absolute shadow-sm transition-transform',
+                  settings.aiContextSharing ? 'translate-x-5 cu-switch-thumb-on' : 'translate-x-0 bg-white'
                 )}
               />
             </button>
@@ -410,7 +404,7 @@ export default function Settings() {
         </div>
 
         {/* App Installation & Offline Data */}
-        <div className="p-5 rounded-3xl bg-[#141418]/95 border border-white/[0.08] space-y-4 backdrop-blur-md">
+        <div className="cu-settings-card p-5 rounded-3xl border space-y-4 backdrop-blur-md">
           <span className="text-[10px] font-bold text-white/45 uppercase tracking-[0.16em] block">
             Installation &amp; Offline Sync
           </span>
@@ -437,7 +431,7 @@ export default function Settings() {
               <button
                 type="button"
                 onClick={handleInstallClick}
-                className="px-3 py-1.5 rounded-xl bg-[#a5ff36] hover:bg-[#b8ff5c] text-black text-xs font-bold flex items-center gap-1.5 transition cursor-pointer active:scale-95 shadow-sm"
+                className="px-3 py-1.5 rounded-xl bg-accent-primary text-accent-contrast text-xs font-bold flex items-center gap-1.5 transition cursor-pointer hover:brightness-105 active:scale-95 shadow-sm"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Install</span>
@@ -516,7 +510,7 @@ export default function Settings() {
         </div>
 
         {/* Maintenance & Reset */}
-        <div className="p-5 rounded-3xl bg-[#141418]/95 border border-white/[0.08] space-y-3 backdrop-blur-md">
+        <div className="cu-settings-card p-5 rounded-3xl border space-y-3 backdrop-blur-md">
           <span className="text-[10px] font-bold text-white/45 uppercase tracking-[0.16em] block">
             System &amp; Data Reset
           </span>

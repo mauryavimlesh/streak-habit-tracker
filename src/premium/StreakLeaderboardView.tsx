@@ -92,13 +92,11 @@ export function StreakLeaderboardView({
           onClick={() => setTimeframeOpen((prev) => !prev)}
           aria-expanded={timeframeOpen}
           aria-haspopup="listbox"
-          className="sp-btn-reset sp-pill-btn"
+          className="sp-btn-reset sp-pill-btn sp-tint-pill"
           style={{
             minHeight: 36,
             padding: '0 14px',
             fontSize: '0.84rem',
-            background: 'rgba(255, 190, 130, 0.08)',
-            borderColor: 'rgba(255, 170, 100, 0.2)',
           }}
         >
           <span>{activeTimeframe.label}</span>
@@ -187,12 +185,9 @@ export function StreakLeaderboardView({
                   </div>
 
                   <div
-                    className="sp-podium-step"
+                    className={`sp-podium-step ${isFirst ? 'sp-podium-step--first' : ''}`}
                     style={{
                       minHeight: stepHeight,
-                      background: isFirst
-                        ? 'linear-gradient(180deg, rgba(164, 72, 16, 0.65) 0%, rgba(36, 15, 5, 0.25) 100%)'
-                        : undefined,
                     }}
                   >
                     <span
@@ -207,8 +202,8 @@ export function StreakLeaderboardView({
                       {entry.name}
                     </span>
                     <span
-                      className="sp-tabular"
-                      style={{ fontSize: '0.78rem', color: 'rgba(255, 228, 204, 0.78)' }}
+                      className="sp-tabular sp-podium-xp"
+                      style={{ fontSize: '0.78rem' }}
                     >
                       {entry.xp.toLocaleString()} XP
                     </span>
@@ -233,7 +228,7 @@ export function StreakLeaderboardView({
                   style={{
                     borderTop:
                       idx > 0 && !entry.isCurrentUser && !restRows[idx - 1]?.isCurrentUser
-                        ? '1px solid rgba(255, 185, 125, 0.1)'
+                        ? '1px solid var(--sp-row-divider, rgba(255, 185, 125, 0.1))'
                         : undefined,
                   }}
                 >
